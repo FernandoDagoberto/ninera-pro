@@ -1133,13 +1133,23 @@
     <!-- LÓGICA DE APLICACIÓN + FIREBASE FIRESTORE                             -->
     <!-- ===================================================================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // -------------------------------------------------------------------------
         // 1. ESTADO GLOBAL Y VALORES POR DEFECTO
         // -------------------------------------------------------------------------
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDtrxbRO4m0SdobPZuhP4WOKfvtOC9nFvw",
+            authDomain: "ninera-pro.firebaseapp.com",
+            projectId: "ninera-pro",
+            storageBucket: "ninera-pro.firebasestorage.app",
+            messagingSenderId: "658667772815",
+            appId: "1:658667772815:web:e187a711621fdb46ca09fa",
+            measurementId: "G-R6RPRN5H56"
+        };
+
         const DEFAULT_SETTINGS = {
             employeeName: 'Albertina',
             hourlyRate: 4337.53,
@@ -1211,7 +1221,7 @@
                 const raw = window.localStorage ? window.localStorage.getItem(CLOUD_CFG_STORAGE_KEY) : null;
                 if (raw) return JSON.parse(raw);
             } catch (_) {}
-            return null;
+            return DEFAULT_FIREBASE_CONFIG;
         }
 
         function setStoredCloudConfig(cfgObj) {
@@ -1342,7 +1352,6 @@
             if (appState.useFirestore && auth) {
                 try {
                     await signOut(auth);
-                    await signInAnonymously(auth);
                 } catch (_) {}
             }
             const pwdEl = document.getElementById('login-password');
@@ -1441,7 +1450,7 @@
             }
 
             try {
-                const app = initializeApp(firebaseConfig);
+                const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
                 appState.useFirestore = true;
@@ -1450,8 +1459,6 @@
 
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
                 }
 
                 onAuthStateChanged(auth, async (user) => {
@@ -1464,14 +1471,14 @@
                         updateLoginVisibility();
                     } else {
                         if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-                        if (statusText) statusText.textContent = 'Firestore listo · Login requerido';
+                        if (statusText) statusText.textContent = `Firestore (${firebaseConfig.projectId}) · Login requerido`;
                         updateLoginVisibility();
                     }
                 });
             } catch (err) {
                 console.error('Error conectando a Cloud Firestore:', err);
                 appState.useFirestore = false;
-                if (authModeLabel) authModeLabel.textContent = 'Error de conexión BD';
+                if (authModeLabel) authModeLabel.textContent = `Error BD (${err?.code || err?.message || 'revisar config'})`;
                 if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
                 if (statusText) statusText.textContent = 'Error BD';
                 updateLoginVisibility();
