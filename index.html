@@ -58,63 +58,15 @@
             }
             #printable-area, #printable-area * {
                 visibility: visible;
-            }
-            #printable-area {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                background: white !important;
-                padding: 20px !important;
-                box-shadow: none !important;
-                border: none !important;
-            }
-            .no-print {
-                display: none !important;
-            }
-        }
-        /* Scrollbar sutil */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-    </style>
-</head>
-<body class="min-h-screen flex flex-col">
-
-    <!-- ===================================================================== -->
-    <!-- PANTALLA DE LOGIN                                                     -->
-    <!-- ===================================================================== -->
-    <div id="login-screen" class="fixed inset-0 bg-slate-900/95 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
-            <div class="flex items-center gap-3">
-                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-sm">
-                    <i data-lucide="baby" class="w-6 h-6"></i>
-                </div>
-                <div>
-                    <h1 class="text-xl font-bold text-slate-800">Niñera<span class="text-brand-600">Pro</span></h1>
-                    <p class="text-xs text-slate-500">Acceso seguro al registro de horas y liquidación</p>
-                </div>
-            </div>
-
-            <div id="login-auth-mode-banner" class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-600">
-                Modo de autenticación: <strong id="login-auth-mode-label" class="text-slate-800">Local / Demo</strong>
+            <div id="login-auth-mode-banner" class="text-xs bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-indigo-900 flex items-center justify-between gap-2">
+                <div>Base de datos: <strong id="login-auth-mode-label" class="font-bold">Cloud Firestore</strong></div>
+                <button type="button" onclick="openCloudConfigModal()" class="text-xs font-bold text-indigo-700 underline hover:text-indigo-900">Configurar BD</button>
             </div>
 
             <form id="login-form" onsubmit="handleLoginSubmit(event)" class="space-y-4">
                 <div>
                     <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
-                    <input type="email" id="login-email" required autocomplete="email" placeholder="admin@ninera.local" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="usuario@correo.com" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                 </div>
                 <div>
                     <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
@@ -123,14 +75,62 @@
                 <p id="login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
                 <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
                     <i data-lucide="log-in" class="w-4 h-4"></i>
-                    <span>Iniciar Sesión</span>
+                    <span>Iniciar Sesión en la Nube</span>
                 </button>
             </form>
 
             <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
-                <p class="font-semibold text-slate-700">Credenciales iniciales en modo local:</p>
-                <p>Usuario: <code>admin@ninera.local</code> · Clave: <code>Ninera2026!</code></p>
-                <p>Puedes dar de alta nuevos usuarios desde <strong>Configuración → Alta y Gestión de Usuarios</strong>.</p>
+                <p class="font-semibold text-slate-700">Modo Web + Base de Datos Cloud Firestore:</p>
+                <p>Los registros, liquidaciones y configuraciones se guardan en tu base de datos en la nube, accesibles desde cualquier dispositivo.</p>
+                <p>Si aún no vinculaste tu proyecto Firebase, haz clic en <strong>Configurar BD</strong> arriba.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL DE CONFIGURACIÓN DE BASE DE DATOS (FIREBASE FIRESTORE)        -->
+    <!-- ===================================================================== -->
+    <div id="cloud-config-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-indigo-100 text-indigo-700 p-2 rounded-xl">
+                        <i data-lucide="database" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-slate-800">Conexión a Base de Datos (Cloud Firestore)</h3>
+                        <p class="text-xs text-slate-500">Pega el objeto <code>firebaseConfig</code> de tu proyecto en Firebase Console</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeCloudConfigModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <p class="font-semibold text-slate-800">Pasos rápidos en Firebase:</p>
+                <p>1. Crea un proyecto en <strong>console.firebase.google.com</strong>.</p>
+                <p>2. Activa <strong>Authentication → Email/Password</strong> y crea tu usuario en <strong>Users</strong>.</p>
+                <p>3. Crea una base de datos en <strong>Firestore Database</strong> y pega aquí la configuración de tu Web App.</p>
+            </div>
+
+            <div>
+                <label for="firebase-config-input" class="block text-xs font-semibold text-slate-700 mb-1">JSON o bloque <code>firebaseConfig</code></label>
+                <textarea id="firebase-config-input" rows="7" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "tu-proyecto.firebaseapp.com",
+  "projectId": "tu-proyecto",
+  "storageBucket": "tu-proyecto.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}' class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+            </div>
+
+            <p id="cloud-config-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeCloudConfigModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm">Cancelar</button>
+                <button type="button" onclick="handleSaveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs sm:text-sm shadow transition">Guardar y Conectar BD</button>
             </div>
         </div>
     </div>
@@ -768,12 +768,17 @@
                     
                     <!-- Alta y Gestión de Usuarios -->
                     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <div class="border-b border-slate-100 pb-3">
-                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <i data-lucide="user-plus" class="w-5 h-5 text-brand-600"></i>
-                                <span>Alta y Gestión de Usuarios</span>
-                            </h2>
-                            <p class="text-xs text-slate-500 mt-0.5" id="user-management-hint">Crea usuarios para acceder a la aplicación.</p>
+                        <div class="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                    <i data-lucide="user-plus" class="w-5 h-5 text-brand-600"></i>
+                                    <span>Alta y Gestión de Usuarios</span>
+                                </h2>
+                                <p class="text-xs text-slate-500 mt-0.5" id="user-management-hint">Crea cuentas en Firebase Authentication para acceder desde la web.</p>
+                            </div>
+                            <button type="button" onclick="openCloudConfigModal()" class="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-xl transition">
+                                Config. BD
+                            </button>
                         </div>
 
                         <div class="space-y-2.5">
@@ -1164,16 +1169,381 @@
         let db = null;
         let auth = null;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'ninera-pro-app';
+        const CLOUD_CFG_STORAGE_KEY = 'ninerapro_firebase_config_v1';
+
+        function getStoredCloudConfig() {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try {
+                    return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                } catch (_) {}
+            }
+            try {
+                const raw = window.localStorage ? window.localStorage.getItem(CLOUD_CFG_STORAGE_KEY) : null;
+                if (raw) return JSON.parse(raw);
+            } catch (_) {}
+            return null;
+        }
+
+        function setStoredCloudConfig(cfgObj) {
+            if (window.localStorage) {
+                window.localStorage.setItem(CLOUD_CFG_STORAGE_KEY, JSON.stringify(cfgObj));
+            }
+        }
+
+        function parseFirebaseConfigInput(rawText) {
+            const trimmed = (rawText || '').trim();
+            if (!trimmed) throw new Error('Ingresa la configuración de Firebase.');
+            const withoutPrefix = trimmed
+                .replace(/^(?:const|let|var)\s+firebaseConfig\s*=\s*/i, '')
+                .replace(/;\s*$/, '');
+            try {
+                return JSON.parse(withoutPrefix);
+            } catch (_) {
+                const normalized = withoutPrefix.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/'/g, '"');
+                return JSON.parse(normalized);
+            }
+        }
+
+        window.openCloudConfigModal = function() {
+            const errEl = document.getElementById('cloud-config-error');
+            if (errEl) errEl.classList.add('hidden');
+            const current = getStoredCloudConfig();
+            const textarea = document.getElementById('firebase-config-input');
+            if (textarea && current) {
+                textarea.value = JSON.stringify(current, null, 2);
+            }
+            document.getElementById('cloud-config-modal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeCloudConfigModal = function() {
+            document.getElementById('cloud-config-modal').classList.add('hidden');
+        };
+
+        window.handleSaveCloudConfig = async function() {
+            const errEl = document.getElementById('cloud-config-error');
+            if (errEl) errEl.classList.add('hidden');
+            try {
+                const raw = document.getElementById('firebase-config-input').value;
+                const parsed = parseFirebaseConfigInput(raw);
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    throw new Error('La configuración debe incluir al menos "apiKey" y "projectId".');
+                }
+                setStoredCloudConfig(parsed);
+                closeCloudConfigModal();
+                showToast('Configuración de base de datos guardada. Conectando...', 'success');
+                await initPersistence();
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = err.message || 'Formato de configuración no válido.';
+                    errEl.classList.remove('hidden');
+                }
+            }
+        };
 
         // -------------------------------------------------------------------------
-        // 2. INICIALIZACIÓN DE PERSISTENCIA (CLOUD FIRESTORE + FALLBACK LOCAL)
+        // 2. INICIALIZACIÓN DE PERSISTENCIA EXCLUSIVA EN BASE DE DATOS (FIRESTORE)
         // -------------------------------------------------------------------------
-        function hashPassword(pwd) {
-            const cleanPwd = String(pwd || '');
-            try {
-                if (typeof CryptoJS !== 'undefined' && CryptoJS.SHA256) {
-                    return CryptoJS.SHA256(cleanPwd).toString();
+        function updateLoginVisibility() {
+            const loginScreen = document.getElementById('login-screen');
+            const headerLabel = document.getElementById('header-user-label');
+            if (!loginScreen) return;
+            if (appState.currentUser) {
+                loginScreen.classList.add('hidden');
+                if (headerLabel) headerLabel.textContent = `Salir (${appState.currentUser.email.split('@')[0]})`;
+            } else {
+                loginScreen.classList.remove('hidden');
+            }
+        }
+
+        window.handleLoginSubmit = async function(e) {
+            e.preventDefault();
+            const emailInput = document.getElementById('login-email');
+            const passwordInput = document.getElementById('login-password');
+            const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
+            const password = passwordInput ? passwordInput.value : '';
+            const errEl = document.getElementById('login-error-msg');
+            const submitBtn = document.getElementById('btn-login-submit');
+            if (errEl) errEl.classList.add('hidden');
+
+            if (!email || !password) {
+                if (errEl) {
+                    errEl.textContent = 'Ingresa tu correo y contraseña.';
+                    errEl.classList.remove('hidden');
                 }
+                return;
+            }
+
+            if (!appState.useFirestore || !auth) {
+                if (errEl) {
+                    errEl.textContent = 'La base de datos en la nube aún no está configurada. Haz clic en "Configurar BD" para conectar Firebase.';
+                    errEl.classList.remove('hidden');
+                }
+                openCloudConfigModal();
+                return;
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+
+            try {
+                const cred = await signInWithEmailAndPassword(auth, email, password);
+                appState.currentUser = { email: cred.user.email || email, uid: cred.user.uid };
+                appState.userId = cred.user.uid;
+                await setupFirestoreListeners(cred.user.uid);
+                updateLoginVisibility();
+                showToast(`Sesión iniciada como ${email}`, 'success');
+            } catch (err) {
+                console.error('Error de login en base de datos:', err);
+                if (errEl) {
+                    const detail = err && (err.code || err.message) ? ` (${err.code || err.message})` : '';
+                    errEl.textContent = `No se pudo iniciar sesión en la base de datos${detail}. Verifica credenciales y reglas/auth de Firebase.`;
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        };
+
+        window.handleLogout = async function() {
+            appState.currentUser = null;
+            appState.userId = null;
+            appState.worklogs = [];
+            appState.payrolls = {};
+            if (appState.useFirestore && auth) {
+                try {
+                    await signOut(auth);
+                    await signInAnonymously(auth);
+                } catch (_) {}
+            }
+            const pwdEl = document.getElementById('login-password');
+            if (pwdEl) pwdEl.value = '';
+            updateLoginVisibility();
+            showToast('Sesión cerrada', 'info');
+        };
+
+        window.handleCreateUserAccount = async function() {
+            const email = document.getElementById('new-user-email').value.trim().toLowerCase();
+            const password = document.getElementById('new-user-password').value;
+            const role = document.getElementById('new-user-role').value;
+
+            if (!email || !email.includes('@')) {
+                showToast('Ingresa un correo electrónico válido', 'info');
+                return;
+            }
+            if (!password || password.length < 6) {
+                showToast('La contraseña debe tener al menos 6 caracteres', 'info');
+                return;
+            }
+            if (!appState.useFirestore || !auth || !db || !appState.userId) {
+                showToast('Conecta primero la base de datos en la nube e inicia sesión', 'info');
+                openCloudConfigModal();
+                return;
+            }
+
+            try {
+                const prevUser = appState.currentUser;
+                const prevPwd = document.getElementById('login-password').value;
+                await createUserWithEmailAndPassword(auth, email, password);
+                if (prevUser && prevUser.email && prevPwd) {
+                    await signInWithEmailAndPassword(auth, prevUser.email, prevPwd);
+                }
+                const userDocId = email.replace(/[^a-zA-Z0-9]/g, '_');
+                await setDoc(doc(db, 'artifacts', appId, 'users', appState.userId, 'directory_users', userDocId), {
+                    email,
+                    role,
+                    createdAt: new Date().toISOString()
+                });
+                document.getElementById('new-user-email').value = '';
+                document.getElementById('new-user-password').value = '';
+                showToast(`Usuario ${email} dado de alta en la base de datos`, 'success');
+            } catch (err) {
+                showToast('Error al crear usuario en Firebase Auth. Verifica permisos o correo.', 'info');
+            }
+        };
+
+        window.deleteCloudUserRecord = async function(docId) {
+            if (!appState.useFirestore || !db || !appState.userId) return;
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', appState.userId, 'directory_users', docId));
+                showToast('Registro de usuario eliminado de la base de datos', 'info');
+            } catch (_) {
+                showToast('No se pudo eliminar el registro de usuario', 'info');
+            }
+        };
+
+        function renderUsersList() {
+            const container = document.getElementById('users-list-container');
+            if (!container) return;
+            if (!appState.users || appState.users.length === 0) {
+                container.innerHTML = `<p class="text-slate-400">Sin usuarios listados en la BD (administra usuarios también en Firebase Console → Authentication).</p>`;
+                return;
+            }
+            container.innerHTML = appState.users.map(u => `
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                    <div>
+                        <span class="font-semibold text-slate-800">${u.email}</span>
+                        <span class="ml-1.5 text-[10px] uppercase px-1.5 py-0.5 rounded bg-brand-100 text-brand-800 font-bold">${u.role || 'usuario'}</span>
+                    </div>
+                    <button type="button" onclick="deleteCloudUserRecord('${u.id}')" class="text-slate-400 hover:text-rose-600 p-1" title="Eliminar registro"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        async function initPersistence() {
+            const statusDot = document.getElementById('db-status-dot');
+            const statusText = document.getElementById('db-status-text');
+            const authModeLabel = document.getElementById('login-auth-mode-label');
+            const userHint = document.getElementById('user-management-hint');
+
+            const firebaseConfig = getStoredCloudConfig();
+
+            if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+                appState.useFirestore = false;
+                auth = null;
+                db = null;
+                if (authModeLabel) authModeLabel.textContent = 'BD no configurada';
+                if (userHint) userHint.textContent = 'Configura tu proyecto Firebase para dar de alta usuarios y guardar en la nube.';
+                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                if (statusText) statusText.textContent = 'BD sin configurar';
+                updateLoginVisibility();
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                appState.useFirestore = true;
+                if (authModeLabel) authModeLabel.textContent = `Cloud Firestore (${firebaseConfig.projectId})`;
+                if (userHint) userHint.textContent = 'Da de alta usuarios en Firebase Authentication o desde este panel.';
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user && !user.isAnonymous) {
+                        appState.userId = user.uid;
+                        appState.currentUser = { email: user.email || 'Usuario', uid: user.uid };
+                        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                        if (statusText) statusText.textContent = `Firestore (${firebaseConfig.projectId})`;
+                        await setupFirestoreListeners(user.uid);
+                        updateLoginVisibility();
+                    } else {
+                        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                        if (statusText) statusText.textContent = 'Firestore listo · Login requerido';
+                        updateLoginVisibility();
+                    }
+                });
+            } catch (err) {
+                console.error('Error conectando a Cloud Firestore:', err);
+                appState.useFirestore = false;
+                if (authModeLabel) authModeLabel.textContent = 'Error de conexión BD';
+                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                if (statusText) statusText.textContent = 'Error BD';
+                updateLoginVisibility();
+            }
+        }
+
+        async function setupFirestoreListeners(uid) {
+            if (!db || !uid) return;
+
+            const settingsRef = doc(db, 'artifacts', appId, 'users', uid, 'settings', 'config');
+            onSnapshot(settingsRef, (snap) => {
+                if (snap.exists()) {
+                    appState.settings = { ...DEFAULT_SETTINGS, ...snap.data() };
+                    populateSettingsForm();
+                    refreshAllViews();
+                    checkTodayReminderStatus();
+                } else {
+                    saveSettingsToStorage(appState.settings);
+                }
+            }, (error) => console.error('Error settings:', error));
+
+            const logsCol = collection(db, 'artifacts', appId, 'users', uid, 'worklogs');
+            onSnapshot(logsCol, (snapshot) => {
+                const items = [];
+                snapshot.forEach(docSnap => items.push({ id: docSnap.id, ...docSnap.data() }));
+                items.sort((a, b) => a.date.localeCompare(b.date));
+                appState.worklogs = items;
+                refreshAllViews();
+                checkTodayReminderStatus();
+            }, (error) => console.error('Error worklogs:', error));
+
+            const payrollsCol = collection(db, 'artifacts', appId, 'users', uid, 'payrolls');
+            onSnapshot(payrollsCol, (snapshot) => {
+                const map = {};
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    map[d.id] = data;
+                    if (data.hourlyRate !== undefined || data.monthlyViatico !== undefined || data.noRemunerativo !== undefined) {
+                        appState.monthlyParams[d.id] = {
+                            hourlyRate: data.hourlyRate ?? appState.settings.hourlyRate,
+                            monthlyViatico: data.monthlyViatico ?? appState.settings.monthlyViaticoFixed,
+                            noRemunerativo: data.noRemunerativo ?? appState.settings.monthlyNoRemDefault
+                        };
+                    }
+                });
+                appState.payrolls = map;
+                refreshAllViews();
+            }, (error) => console.error('Error payrolls:', error));
+
+            const usersCol = collection(db, 'artifacts', appId, 'users', uid, 'directory_users');
+            onSnapshot(usersCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+                appState.users = list;
+                renderUsersList();
+            }, (error) => console.error('Error directory_users:', error));
+        }
+
+        async function saveWorklogToStorage(logObj) {
+            if (!appState.useFirestore || !db || !appState.userId) {
+                showToast('Inicia sesión en la base de datos para guardar registros', 'info');
+                return;
+            }
+            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'worklogs', logObj.id);
+            await setDoc(ref, logObj);
+        }
+
+        async function deleteWorklogFromStorage(logId) {
+            if (!appState.useFirestore || !db || !appState.userId) {
+                showToast('Inicia sesión en la base de datos para eliminar registros', 'info');
+                return;
+            }
+            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'worklogs', logId);
+            await deleteDoc(ref);
+        }
+
+        async function saveSettingsToStorage(newSettings) {
+            appState.settings = newSettings;
+            if (!appState.useFirestore || !db || !appState.userId) {
+                refreshAllViews();
+                return;
+            }
+            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'settings', 'config');
+            await setDoc(ref, newSettings);
+        }
+
+        async function savePayrollToStorage(monthKey, payrollData) {
+            appState.payrolls[monthKey] = { ...(appState.payrolls[monthKey] || {}), ...payrollData };
+            if (payrollData.hourlyRate !== undefined || payrollData.monthlyViatico !== undefined || payrollData.noRemunerativo !== undefined) {
+                appState.monthlyParams[monthKey] = {
+                    hourlyRate: Number(payrollData.hourlyRate ?? getMonthConfig(monthKey).hourlyRate),
+                    monthlyViatico: Number(payrollData.monthlyViatico ?? getMonthConfig(monthKey).monthlyViatico),
+                    noRemunerativo: Number(payrollData.noRemunerativo ?? getMonthConfig(monthKey).noRemunerativo)
+                };
+            }
+            if (!appState.useFirestore || !db || !appState.userId) {
+                refreshAllViews();
+                return;
+            }
+            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'payrolls', monthKey);
+            await setDoc(ref, appState.payrolls[monthKey], { merge: true });
+        }
             } catch (_) {}
             // Fallback determinístico si no cargó CryptoJS
             let h = 2166136261;
