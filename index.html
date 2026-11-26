@@ -1901,6 +1901,12 @@
             const titleEl = document.getElementById('calendar-month-title');
             if (titleEl) titleEl.textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
+            // Convertir Domingo (0) -> 6, Lunes (1) -> 0 ... Sábado (6) -> 5
+            const startOffset = (firstDay.getDay() + 6) % 7;
+            for (let empty = 0; empty < startOffset; empty++) {
+                grid.innerHTML += `<div class="h-14 sm:h-16 rounded-xl bg-slate-50/40 border border-transparent"></div>`;
+            }
+
             const logsMap = {};
             monthLogs.forEach(l => { logsMap[l.date] = l; });
             const todayISO = formatDateISO(new Date());
