@@ -1,0 +1,3229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NiñeraPro | Registro de Horas y Liquidación</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Meta tags PWA para instalar en el celular y abrir como app -->
+    <meta name="theme-color" content="#0d9488">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="NiñeraPro">
+    <link id="pwa-manifest-link" rel="manifest" href="">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS para lectura de archivos Excel (.xlsx / .xls / .csv) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- SHA-256 para hash de contraseñas en modo local -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* Estilos para impresión limpia de recibos e informes */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-area, #printable-area * {
+                visibility: visible;
+            }
+            #printable-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                padding: 20px !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+        /* Scrollbar sutil */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA DE LOGIN                                                     -->
+    <!-- ===================================================================== -->
+    <div id="login-screen" class="fixed inset-0 bg-slate-900/95 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-sm">
+                    <i data-lucide="baby" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-800">Niñera<span class="text-brand-600">Pro</span></h1>
+                    <p class="text-xs text-slate-500">Acceso seguro al registro de horas y liquidación</p>
+                </div>
+            </div>
+
+            <div id="login-auth-mode-banner" class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-600">
+                Modo de autenticación: <strong id="login-auth-mode-label" class="text-slate-800">Local / Demo</strong>
+            </div>
+
+            <form id="login-form" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+                <div>
+                    <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="admin@ninera.local" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+                <div>
+                    <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
+                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+                <p id="login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
+                <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Iniciar Sesión</span>
+                </button>
+            </form>
+
+            <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
+                <p class="font-semibold text-slate-700">Credenciales iniciales en modo local:</p>
+                <p>Usuario: <code>admin@ninera.local</code> · Clave: <code>Ninera2026!</code></p>
+                <p>Puedes dar de alta nuevos usuarios desde <strong>Configuración → Alta y Gestión de Usuarios</strong>.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barra Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo y Título -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                        <i data-lucide="baby" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">Niñera<span class="text-brand-600">Pro</span></h1>
+                        <p class="text-xs text-slate-500 hidden sm:block">Casas Particulares · Argentina</p>
+                    </div>
+                </div>
+
+                <!-- Estado de sincronización y Botones de Acción -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="db-status-badge" class="hidden md:flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="db-status-dot"></span>
+                        <span id="db-status-text">Conectando...</span>
+                    </div>
+
+                    <button onclick="openImportModal()" class="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm" title="Importar desde Excel, CSV o Google Sheets">
+                        <i data-lucide="file-up" class="w-4 h-4 text-emerald-600"></i>
+                        <span class="hidden sm:inline">Importar Archivo</span>
+                        <span class="sm:hidden">Importar</span>
+                    </button>
+
+                    <button onclick="openQuickCheckinModal()" class="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm" title="Simular notificación / Cargar jornada de hoy">
+                        <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>
+                        <span class="hidden sm:inline">Recordatorio Hoy</span>
+                        <span class="sm:hidden">Hoy</span>
+                    </button>
+
+                    <button onclick="handleLogout()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition" title="Cerrar sesión">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline" id="header-user-label">Salir</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Pestañas -->
+            <nav class="flex gap-1 sm:gap-6 -mb-px overflow-x-auto">
+                <button id="tab-registro" onclick="switchTab('registro')" class="py-3 px-2 sm:px-1 border-b-2 border-brand-600 text-brand-700 font-semibold text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
+                    <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                    <span>Registro Diario</span>
+                </button>
+                <button id="tab-liquidacion" onclick="switchTab('liquidacion')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
+                    <i data-lucide="calculator" class="w-4 h-4"></i>
+                    <span>Liquidación Sueldo</span>
+                </button>
+                <button id="tab-informes" onclick="switchTab('informes')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
+                    <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i>
+                    <span>Informes</span>
+                </button>
+                <button id="tab-configuracion" onclick="switchTab('configuracion')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>Configuración</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Banner de Recordatorio Diario Pendiente -->
+        <div id="daily-reminder-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm no-print">
+            <div class="flex items-start sm:items-center gap-3">
+                <div class="bg-amber-400/20 text-amber-700 p-2 rounded-xl shrink-0">
+                    <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-amber-950" id="banner-title">Jornada de hoy pendiente de carga</p>
+                    <p class="text-xs text-amber-800" id="banner-subtitle">Recordatorio diario configurado · Registra qué tipo de hora fue y el horario.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center">
+                <button onclick="openQuickCheckinModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
+                    Cargar ahora
+                </button>
+                <button onclick="dismissBanner()" class="text-amber-700 hover:bg-amber-100 p-2 rounded-xl transition" title="Ocultar aviso">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Selector de Mes Global y KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 no-print">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <label for="global-month-picker" class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Mes de Trabajo</label>
+                <input type="month" id="global-month-picker" onchange="handleMonthChange(this.value)" class="w-full font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none">
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Horas Normales</p>
+                <p class="text-2xl font-bold text-slate-800 mt-1" id="kpi-normal-hours">0 hs</p>
+                <p class="text-xs text-slate-400 mt-0.5">Base: 5 hs/día</p>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">Horas Extras</p>
+                <p class="text-2xl font-bold text-amber-600 mt-1" id="kpi-extra-hours">0 hs</p>
+                <p class="text-xs text-slate-400 mt-0.5">Excedente &gt; 5 hs/día</p>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-semibold uppercase tracking-wider text-sky-600">Vacaciones / Feriados</p>
+                <p class="text-2xl font-bold text-sky-700 mt-1" id="kpi-special-days">0 hs vac.</p>
+                <p class="text-xs text-slate-400 mt-0.5">Licencias y días especiales</p>
+            </div>
+
+            <div class="bg-gradient-to-br from-brand-600 to-brand-700 p-4 rounded-2xl text-white shadow-sm sm:col-span-2 lg:col-span-1">
+                <p class="text-xs font-semibold uppercase tracking-wider text-brand-100">Sueldo Bruto Est.</p>
+                <p class="text-2xl font-bold mt-1" id="kpi-estimated-gross">$0</p>
+                <p class="text-xs text-brand-100 mt-0.5">Incluye antigüedad y viático</p>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 1: REGISTRO DIARIO Y CALENDARIO                                 -->
+        <!-- ===================================================================== -->
+        <section id="view-registro" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Columna Izquierda: Formulario de Carga / Edición (5 cols) -->
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2" id="form-title">
+                            <i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i>
+                            <span>Registrar Jornada</span>
+                        </h2>
+                        <button type="button" id="btn-cancel-edit" onclick="resetLogForm()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">
+                            Cancelar edición
+                        </button>
+                    </div>
+
+                    <form id="worklog-form" onsubmit="handleSaveWorklog(event)" class="space-y-4">
+                        <input type="hidden" id="log-id">
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="log-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha</label>
+                                <input type="date" id="log-date" required onchange="updateFormPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label for="log-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Jornada</label>
+                                <select id="log-type" onchange="handleLogTypeChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <option value="NORMAL">NORMAL</option>
+                                    <option value="FERIADO">FERIADO</option>
+                                    <option value="VACACIONES">VACACIONES</option>
+                                    <option value="COMPENSO">COMPENSO</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="holiday-worked-container" class="hidden bg-purple-50 border border-purple-200 rounded-xl p-3">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="log-holiday-worked" onchange="handleLogTypeChange()" class="w-4 h-4 text-purple-600 rounded">
+                                <span class="text-xs font-semibold text-purple-900">Feriado trabajado (aplica recargo por horas trabajadas)</span>
+                            </label>
+                        </div>
+
+                        <div id="time-inputs-container" class="grid grid-cols-2 gap-3 transition-opacity">
+                            <div>
+                                <label for="log-start" class="block text-xs font-semibold text-slate-700 mb-1">Hora Ingreso</label>
+                                <input type="time" id="log-start" value="11:30" onchange="handleTimeInputChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label for="log-end" class="block text-xs font-semibold text-slate-700 mb-1">Hora Egreso</label>
+                                <input type="time" id="log-end" value="16:30" onchange="handleTimeInputChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="log-manual-normal" class="block text-xs font-semibold text-slate-700 mb-1">Horas Normales / Base</label>
+                                <input type="number" id="log-manual-normal" step="0.25" min="0" value="5" onchange="updateFormPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label for="log-manual-extra" class="block text-xs font-semibold text-slate-700 mb-1">Horas Extras</label>
+                                <input type="number" id="log-manual-extra" step="0.25" min="0" value="0" onchange="updateFormPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="log-notes" class="block text-xs font-semibold text-slate-700 mb-1">Comentarios (Opcional)</label>
+                            <input type="text" id="log-notes" placeholder="Ej: Fábrica, cita médica, extra..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+
+                        <!-- Vista Previa del Cálculo del Día -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between">
+                            <div>
+                                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Resumen de la Jornada</p>
+                                <p class="text-xs text-slate-600 mt-0.5" id="preview-breakdown">5 hs normales · 0 hs extras</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-sm font-bold text-slate-800" id="preview-total-hours">5 hs</p>
+                                <p class="text-xs font-bold text-brand-700" id="preview-day-amount">$0</p>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span id="btn-submit-text">Guardar Registro</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Columna Derecha: Calendario + Listado del Mes (7 cols) -->
+            <div class="lg:col-span-7 space-y-6">
+                <!-- Calendario Visual -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800 capitalize" id="calendar-month-title">Mes</h2>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-200 inline-block"></span> Normal</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-200 inline-block"></span> Extra</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-purple-200 inline-block"></span> Feriado</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-sky-200 inline-block"></span> Vacac.</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-400 uppercase mb-2">
+                        <div>Lun</div>
+                        <div>Mar</div>
+                        <div>Mié</div>
+                        <div>Jue</div>
+                        <div>Vie</div>
+                        <div>Sáb</div>
+                        <div>Dom</div>
+                    </div>
+                    <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+                </div>
+
+                <!-- Tabla de Jornadas del Mes -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <h3 class="text-base font-bold text-slate-800">Jornadas Registradas</h3>
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" id="logs-count-badge">0 registros</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                                    <th class="py-3 px-4">Fecha</th>
+                                    <th class="py-3 px-3">Tipo</th>
+                                    <th class="py-3 px-3">Horario</th>
+                                    <th class="py-3 px-3 text-right">Horas</th>
+                                    <th class="py-3 px-3 text-right">Importe</th>
+                                    <th class="py-3 px-4 text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-table-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 2: LIQUIDACIÓN DE SUELDO BRUTO                                  -->
+        <!-- ===================================================================== -->
+        <section id="view-liquidacion" class="hidden space-y-6">
+            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 no-print">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Parámetros del Mes Seleccionado</h2>
+                        <p class="text-xs text-slate-500">Ajusta el valor hora, el viático mensual y sumas no remunerativas para este período.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="month" id="payroll-month-picker" onchange="handleMonthChange(this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                        <button type="button" onclick="savePayrollSnapshot()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span>Guardar Liquidación</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="month-param-hourly-rate" class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora del Mes ($)</label>
+                        <input type="number" id="month-param-hourly-rate" step="0.01" min="0" onchange="handleMonthlyParamChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="month-param-viatico" class="block text-xs font-semibold text-slate-700 mb-1">Viático Mensual ($)</label>
+                        <input type="number" id="month-param-viatico" step="100" min="0" onchange="handleMonthlyParamChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="month-param-norem" class="block text-xs font-semibold text-slate-700 mb-1">Suma No Remunerativa ($)</label>
+                        <input type="number" id="month-param-norem" step="100" min="0" onchange="handleMonthlyParamChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recibo de Liquidación Imprimible -->
+            <div id="payroll-receipt-card" class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-brand-600">Detalle de Haberes · Régimen Casas Particulares</p>
+                        <h3 class="text-2xl font-bold text-slate-800 capitalize mt-0.5" id="receipt-period-label">Período</h3>
+                        <p class="text-xs text-slate-500 mt-1">
+                            <span id="receipt-employee-info">Trabajadora: Albertina</span> · <span id="receipt-hourly-rate-label">Valor Hora Mes: $0,00</span>
+                        </p>
+                    </div>
+                    <button type="button" onclick="printSection('payroll-receipt-card')" class="no-print self-start sm:self-center bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm px-4 py-2 rounded-xl transition flex items-center gap-2">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Imprimir / PDF</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                                <th class="py-2.5 px-2">Concepto</th>
+                                <th class="py-2.5 px-2 text-center">Cantidad / %</th>
+                                <th class="py-2.5 px-2 text-right">Valor Unitario</th>
+                                <th class="py-2.5 px-2 text-right">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody id="payroll-concepts-body" class="divide-y divide-slate-100"></tbody>
+                        <tfoot>
+                            <tr class="border-t-2 border-slate-800 text-base font-bold text-slate-900">
+                                <td colspan="3" class="py-4 px-2">TOTAL SUELDO BRUTO A PAGAR</td>
+                                <td class="py-4 px-2 text-right text-brand-700 text-xl" id="payroll-total-gross">$0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Resumen Informativo de Cargas Sociales -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-slate-700">Aportes y Contribuciones Estimadas (F.102/RT)</span>
+                        <span class="font-semibold text-indigo-700" id="receipt-arca-category">Escala</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs">
+                        <div>
+                            <span class="text-slate-500 block">Obra Social</span>
+                            <strong class="text-slate-800" id="receipt-arca-aportes">$0</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block">Jubilación</span>
+                            <strong class="text-slate-800" id="receipt-arca-contribuciones">$0</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block">Cuota ART</span>
+                            <strong class="text-slate-800" id="receipt-arca-art">$0</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block">Total Cargas</span>
+                            <strong class="text-indigo-800" id="receipt-arca-total">$0</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 3: INFORMES (LISTADO DE HORAS Y CONTRIBUCIONES)                -->
+        <!-- ===================================================================== -->
+        <section id="view-informes" class="hidden space-y-6">
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="subtab-horas" onclick="switchReportSubtab('horas')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4"></i>
+                        <span>Listado de Horas por Mes</span>
+                    </button>
+                    <button id="subtab-contribuciones" onclick="switchReportSubtab('contribuciones')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Contribuciones y Aportes</span>
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="month" id="reports-month-picker" onchange="handleMonthChange(this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                    <button type="button" onclick="exportCurrentReportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Exportar CSV</span>
+                    </button>
+                    <button type="button" onclick="printCurrentReport()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Imprimir</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- SUB-INFORME 1: LISTADO DE HORAS POR MES -->
+            <div id="report-panel-horas" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">Informe Detallado de Horas Trabajadas</h3>
+                        <p class="text-xs text-slate-500" id="report-hours-subtitle">Período seleccionado · Jornada base: 5 hs/día</p>
+                    </div>
+                    <div class="text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg" id="report-hours-summary-pill">
+                        Total: 0 hs normales | 0 hs extras
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-y border-slate-200 text-[11px] uppercase tracking-wider text-slate-600 font-bold">
+                                <th class="py-3 px-3">Fecha</th>
+                                <th class="py-3 px-3">Día</th>
+                                <th class="py-3 px-3">Tipo Jornada</th>
+                                <th class="py-3 px-3">Horario</th>
+                                <th class="py-3 px-3 text-right">Hs Normales</th>
+                                <th class="py-3 px-3 text-right">Hs Extras</th>
+                                <th class="py-3 px-3 text-right">Hs Vacac.</th>
+                                <th class="py-3 px-3 text-right">Subtotal Día</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-hours-tbody" class="divide-y divide-slate-100"></tbody>
+                        <tfoot id="report-hours-tfoot" class="bg-slate-50 border-t-2 border-slate-300 font-bold text-slate-800"></tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- SUB-INFORME 2: CONTRIBUCIONES Y APORTES (ARCA / AFIP) -->
+            <div id="report-panel-contribuciones" class="hidden space-y-6">
+                
+                <!-- Tarjeta Resumen del Mes Actual -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">Informe de Contribuciones y Aportes (ARCA / ex-AFIP)</h3>
+                            <p class="text-xs text-slate-500">Cálculo según promedio de horas semanales trabajadas en el mes</p>
+                        </div>
+                        <span class="text-xs font-bold px-3 py-1.5 rounded-xl bg-brand-50 text-brand-700 border border-brand-200" id="contrib-month-badge">
+                            Noviembre 2026
+                        </span>
+                    </div>
+
+                    <!-- Indicadores de Encuadramiento -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                            <p class="text-xs text-slate-500 font-medium">Total Horas en el Mes</p>
+                            <p class="text-xl font-bold text-slate-800 mt-1" id="contrib-total-month-hours">0 hs</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Incluye horas normales y extras</p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                            <p class="text-xs text-slate-500 font-medium">Promedio Semanal Calculado</p>
+                            <p class="text-xl font-bold text-brand-700 mt-1" id="contrib-weekly-avg">0.0 hs/sem</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Base: 4.33 semanas/mes</p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200">
+                            <p class="text-xs text-indigo-700 font-medium">Escala Aplicable ARCA</p>
+                            <p class="text-base font-bold text-indigo-900 mt-1" id="contrib-scale-label">16 horas o más semanales</p>
+                            <p class="text-[11px] text-indigo-600 mt-0.5" id="contrib-scale-mode">Detección automática activa</p>
+                        </div>
+                    </div>
+
+                    <!-- Desglose F.102/RT -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-y border-slate-200 text-xs uppercase tracking-wider text-slate-600 font-bold">
+                                    <th class="py-3 px-4">Concepto F.102/RT</th>
+                                    <th class="py-3 px-4">Destino / Organismo</th>
+                                    <th class="py-3 px-4">Obligado al Pago</th>
+                                    <th class="py-3 px-4 text-right">Monto Mensual</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contrib-detail-tbody" class="divide-y divide-slate-100"></tbody>
+                            <tfoot>
+                                <tr class="bg-slate-800 text-white font-bold">
+                                    <td colspan="3" class="py-3.5 px-4">TOTAL A PAGAR POR CARGAS SOCIALES (VEP / F.102)</td>
+                                    <td class="py-3.5 px-4 text-right text-base" id="contrib-total-payable">$0</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Historial Comparativo Anual de Contribuciones -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <h4 class="text-base font-bold text-slate-800 mb-4">Historial Mensual de Contribuciones y Sueldos Brutos</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-y border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                                    <th class="py-3 px-3">Período</th>
+                                    <th class="py-3 px-3 text-right">Hs Totales</th>
+                                    <th class="py-3 px-3">Escala ARCA</th>
+                                    <th class="py-3 px-3 text-right">Aportes + Contrib.</th>
+                                    <th class="py-3 px-3 text-right">Cuota ART</th>
+                                    <th class="py-3 px-3 text-right">Total Cargas</th>
+                                    <th class="py-3 px-3 text-right">Sueldo Bruto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contrib-history-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 4: CONFIGURACIÓN Y NOTIFICACIONES                               -->
+        <!-- ===================================================================== -->
+        <section id="view-configuracion" class="hidden space-y-6">
+            <form id="settings-form" onsubmit="handleSaveSettings(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Columna Izquierda: Valores Salariales y Convenio -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                        <div class="border-b border-slate-100 pb-3">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="dollar-sign" class="w-5 h-5 text-brand-600"></i>
+                                <span>Parámetros Salariales (Convenio Casas Particulares)</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Define el valor hora, recargos por extras, antigüedad y viáticos.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la Niñera</label>
+                                <input type="text" id="cfg-employee-name" placeholder="Ej: Albertina" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora Base por Defecto ($)</label>
+                                <input type="number" id="cfg-hourly-rate" required min="1" step="0.01" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Jornada Base Diaria (hs)</label>
+                                <input type="number" id="cfg-base-hours" required min="1" max="12" step="0.5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="text-[11px] text-slate-400">Por defecto: 5 hs/día</span>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Recargo Extra Hábil (%)</label>
+                                <input type="number" id="cfg-overtime-50" required min="0" max="200" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="text-[11px] text-slate-400">Ley 26.844: 50%</span>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Recargo Feriado / 100% (%)</label>
+                                <input type="number" id="cfg-overtime-100" required min="0" max="200" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="text-[11px] text-slate-400">Ley 26.844: 100%</span>
+                            </div>
+                        </div>
+
+                        <!-- Antigüedad -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Años de Antigüedad</label>
+                                <input type="number" id="cfg-seniority-years" required min="0" max="50" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">% Antigüedad por Año</label>
+                                <input type="number" id="cfg-seniority-rate" required min="0" max="10" step="0.5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="text-[11px] text-slate-400">Convenio: 1% por año trabajado</span>
+                            </div>
+                        </div>
+
+                        <!-- Viático Mensual por Defecto -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Viático Mensual por Defecto ($)</label>
+                                <input type="number" id="cfg-monthly-viatico" min="0" step="500" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="text-[11px] text-slate-400">Se aplica a los meses sin valor personalizado (ej. $40.000)</span>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">No Remunerativo por Defecto ($)</label>
+                                <input type="number" id="cfg-monthly-norem" min="0" step="500" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="text-[11px] text-slate-400">Suma fija no remunerativa por defecto (opcional)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Configuración de Escalas ARCA / AFIP -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                    <i data-lucide="landmark" class="w-5 h-5 text-brand-600"></i>
+                                    <span>Valores Aportes y Contribuciones (ARCA)</span>
+                                </h2>
+                                <p class="text-xs text-slate-500">Montos vigentes del Formulario 102/RT según horas semanales.</p>
+                            </div>
+                            <select id="cfg-arca-mode" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold bg-slate-50">
+                                <option value="auto">Detección Automática por Hs</option>
+                                <option value="lt12">Forzar: Menos de 12 hs/sem</option>
+                                <option value="12to16">Forzar: De 12 a 16 hs/sem</option>
+                                <option value="gte16">Forzar: 16 hs o más/sem</option>
+                            </select>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="text-slate-500 border-b border-slate-200">
+                                        <th class="py-2 pr-2">Escala Semanal</th>
+                                        <th class="py-2 px-2">Aportes (O. Social)</th>
+                                        <th class="py-2 px-2">Contrib. (Jubil.)</th>
+                                        <th class="py-2 pl-2">Cuota ART</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr>
+                                        <td class="py-2.5 pr-2 font-semibold text-slate-700">&lt; 12 hs/sem</td>
+                                        <td class="py-2 px-1"><input type="number" id="arca-lt12-ap" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                        <td class="py-2 px-1"><input type="number" id="arca-lt12-co" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                        <td class="py-2 pl-1"><input type="number" id="arca-lt12-art" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 pr-2 font-semibold text-slate-700">12 a 16 hs/sem</td>
+                                        <td class="py-2 px-1"><input type="number" id="arca-12to16-ap" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                        <td class="py-2 px-1"><input type="number" id="arca-12to16-co" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                        <td class="py-2 pl-1"><input type="number" id="arca-12to16-art" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 pr-2 font-semibold text-slate-700">16 hs o más/sem</td>
+                                        <td class="py-2 px-1"><input type="number" id="arca-gte16-ap" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                        <td class="py-2 px-1"><input type="number" id="arca-gte16-co" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                        <td class="py-2 pl-1"><input type="number" id="arca-gte16-art" class="w-24 border border-slate-300 rounded-lg px-2 py-1"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Notificaciones Lunes a Viernes y Datos -->
+                <div class="lg:col-span-5 space-y-6">
+                    
+                    <!-- Alta y Gestión de Usuarios -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="border-b border-slate-100 pb-3">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="user-plus" class="w-5 h-5 text-brand-600"></i>
+                                <span>Alta y Gestión de Usuarios</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5" id="user-management-hint">Crea usuarios para acceder a la aplicación.</p>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <input type="email" id="new-user-email" placeholder="nuevo.usuario@correo.com" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input type="password" id="new-user-password" placeholder="Contraseña (mín. 6)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <select id="new-user-role" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <option value="editor">Editor (Carga/Liquidación)</option>
+                                    <option value="admin">Administrador</option>
+                                </select>
+                            </div>
+                            <button type="button" onclick="handleCreateUserAccount()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2 px-4 rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                                <i data-lucide="user-check" class="w-4 h-4"></i>
+                                <span>Dar de Alta Usuario</span>
+                            </button>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Usuarios registrados</p>
+                            <div id="users-list-container" class="space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
+                        </div>
+                    </div>
+
+                    <!-- Panel de Notificaciones -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="border-b border-slate-100 pb-3">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="bell" class="w-5 h-5 text-amber-500"></i>
+                                <span>Notificación Diaria (Lun a Vie)</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Recibe un aviso a la hora elegida para registrar el tipo de jornada y horario.</p>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800">Activar recordatorio diario</p>
+                                <p class="text-xs text-slate-500">Se dispara automáticamente de Lunes a Viernes</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="cfg-notif-enabled" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div>
+                            </label>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Hora del Recordatorio</label>
+                            <input type="time" id="cfg-notif-time" value="16:35" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Días Activos</label>
+                            <div class="grid grid-cols-5 gap-1.5 text-center">
+                                <label class="cursor-pointer">
+                                    <input type="checkbox" value="1" class="notif-day-cb sr-only peer" checked>
+                                    <div class="py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Lun</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="checkbox" value="2" class="notif-day-cb sr-only peer" checked>
+                                    <div class="py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Mar</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="checkbox" value="3" class="notif-day-cb sr-only peer" checked>
+                                    <div class="py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Mié</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="checkbox" value="4" class="notif-day-cb sr-only peer" checked>
+                                    <div class="py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Jue</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="checkbox" value="5" class="notif-day-cb sr-only peer" checked>
+                                    <div class="py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Vie</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Permisos del navegador y botón de prueba -->
+                        <div class="pt-2 space-y-2">
+                            <div class="flex items-center justify-between text-xs bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                                <span class="text-amber-900 font-medium">Permiso Navegador: <strong id="notif-permission-status">Verificando...</strong></span>
+                                <button type="button" onclick="requestBrowserNotificationPermission()" class="text-brand-700 font-bold hover:underline">
+                                    Solicitar permiso
+                                </button>
+                            </div>
+                            <button type="button" onclick="triggerTestNotification()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2">
+                                <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>
+                                <span>Probar notificación ahora</span>
+                            </button>
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
+                                <p class="font-bold text-slate-800">Cómo recibirla en el celular y entrar con 1 clic:</p>
+                                <p>1. Publica la app en HTTPS (ej. Netlify / GitHub Pages) y ábrela en Chrome (Android) o Safari (iPhone).</p>
+                                <p>2. Toca <strong>"Agregar a pantalla de inicio"</strong> y concede permisos de notificación.</p>
+                                <p>3. Al tocar la notificación (o abrir el enlace <code>?checkin=today</code>), se abre la app y carga el modal del día en curso.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botón Guardar Configuración + Gestión de Datos -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                            <i data-lucide="save" class="w-5 h-5"></i>
+                            <span>Guardar Toda la Configuración</span>
+                        </button>
+
+                        <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+                            <button type="button" onclick="seedDemoData(true)" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition">
+                                Cargar historial Albertina (2025-2026)
+                            </button>
+                            <button type="button" onclick="openConfirmClearModal()" class="flex-1 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold py-2 px-3 rounded-xl transition">
+                                Limpiar todos los registros
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </form>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL INTERACTIVO: CHECK-IN DIARIO (NOTIFICACIÓN DE JORNADA)          -->
+    <!-- ===================================================================== -->
+    <div id="checkin-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-gradient-to-r from-brand-600 to-brand-700 p-5 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/20 p-2 rounded-xl">
+                        <i data-lucide="bell-ring" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">Control Diario · Albertina</h3>
+                        <p class="text-xs text-brand-100" id="modal-checkin-date-label">Hoy</p>
+                    </div>
+                </div>
+                <button onclick="closeQuickCheckinModal()" class="text-white/80 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleQuickCheckinSubmit(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">¿Qué tipo de jornada fue hoy?</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="quick-type" value="NORMAL" checked onchange="toggleQuickModalFields()" class="sr-only peer">
+                            <div class="p-2 text-center rounded-xl border-2 border-slate-200 peer-checked:border-brand-600 peer-checked:bg-brand-50 transition">
+                                <span class="block text-xs font-bold text-slate-800">NORMAL</span>
+                                <span class="block text-[10px] text-slate-500">Día hábil</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="quick-type" value="FERIADO" onchange="toggleQuickModalFields()" class="sr-only peer">
+                            <div class="p-2 text-center rounded-xl border-2 border-slate-200 peer-checked:border-purple-600 peer-checked:bg-purple-50 transition">
+                                <span class="block text-xs font-bold text-slate-800">FERIADO</span>
+                                <span class="block text-[10px] text-slate-500">5 hs pagas</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="quick-type" value="VACACIONES" onchange="toggleQuickModalFields()" class="sr-only peer">
+                            <div class="p-2 text-center rounded-xl border-2 border-slate-200 peer-checked:border-sky-600 peer-checked:bg-sky-50 transition">
+                                <span class="block text-xs font-bold text-slate-800">VACAC.</span>
+                                <span class="block text-[10px] text-slate-500">Licencia</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="quick-type" value="COMPENSO" onchange="toggleQuickModalFields()" class="sr-only peer">
+                            <div class="p-2 text-center rounded-xl border-2 border-slate-200 peer-checked:border-slate-600 peer-checked:bg-slate-100 transition">
+                                <span class="block text-xs font-bold text-slate-800">COMPENSO</span>
+                                <span class="block text-[10px] text-slate-500">0 hs</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Opción feriado trabajado en modal -->
+                <div id="quick-holiday-box" class="hidden bg-purple-50 border border-purple-200 p-3 rounded-xl">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="quick-holiday-worked" onchange="toggleQuickModalFields()" class="w-4 h-4 text-purple-600 rounded">
+                        <span class="text-xs font-semibold text-purple-900">¿Trabajó durante el feriado? (Pago 100%)</span>
+                    </label>
+                </div>
+
+                <!-- Horario trabajado -->
+                <div id="quick-time-box" class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Ingreso</label>
+                        <input type="time" id="quick-start" value="11:30" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Egreso</label>
+                        <input type="time" id="quick-end" value="16:30" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Comentarios (Opcional)</label>
+                    <input type="text" id="quick-notes" placeholder="Ej: Se quedó 30 min extra" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeQuickCheckinModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-sm transition">
+                        Más tarde
+                    </button>
+                    <button type="submit" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-sm shadow transition">
+                        Guardar Jornada
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL DE IMPORTACIÓN DESDE ARCHIVO (EXCEL / CSV / GOOGLE SHEETS)      -->
+    <!-- ===================================================================== -->
+    <div id="import-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-800 p-5 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-500/20 text-emerald-300 p-2 rounded-xl">
+                        <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">Importar Horas y Liquidaciones (Archivo / Google Sheets)</h3>
+                        <p class="text-xs text-slate-300">Compatible con hojas "Horas" y "Calculo" (.xlsx, .csv, .tsv o copiado directo)</p>
+                    </div>
+                </div>
+                <button onclick="closeImportModal()" class="text-slate-300 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-2xl p-5 text-center transition bg-slate-50/50 flex flex-col items-center justify-center">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 text-brand-600 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-800">Subir archivo Excel o CSV</p>
+                        <p class="text-xs text-slate-500 mt-1 mb-3">Descarga tu Google Sheet como <strong>.xlsx</strong> o <strong>.csv</strong> y selecciónalo aquí</p>
+                        <input type="file" id="import-file-input" accept=".xlsx,.xls,.csv,.tsv,.txt" onchange="handleImportFileUpload(event)" class="hidden">
+                        <button type="button" onclick="document.getElementById('import-file-input').click()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm transition">
+                            Seleccionar Archivo
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col">
+                        <label class="text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                            <span>O pega filas copiadas desde Google Sheets:</span>
+                            <button type="button" onclick="parsePastedText()" class="text-brand-600 hover:underline font-semibold">Procesar texto pegado</button>
+                        </label>
+                        <textarea id="import-paste-area" rows="5" placeholder="Selecciona las celdas en Google Sheets (Ctrl+C) y pégalas aquí (Ctrl+V)..." class="w-full flex-1 border border-slate-300 rounded-xl p-2.5 text-xs font-mono focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- Vista Previa de Datos Detectados -->
+                <div id="import-preview-section" class="hidden space-y-3 pt-3 border-t border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="eye" class="w-4 h-4 text-brand-600"></i>
+                            <span id="import-preview-summary">Vista previa de registros detectados</span>
+                        </h4>
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold" id="import-new-badge">0 nuevos</span>
+                            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold" id="import-update-badge">0 a actualizar</span>
+                            <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-semibold hidden" id="import-months-badge">0 meses tarifa</span>
+                        </div>
+                    </div>
+
+                    <div class="max-h-60 overflow-y-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-100 sticky top-0 text-slate-600 font-bold uppercase text-[10px]">
+                                <tr>
+                                    <th class="py-2 px-3">Estado</th>
+                                    <th class="py-2 px-3">Fecha</th>
+                                    <th class="py-2 px-3">Tipo</th>
+                                    <th class="py-2 px-3">Ingreso - Egreso</th>
+                                    <th class="py-2 px-3 text-right">Normales</th>
+                                    <th class="py-2 px-3 text-right">Extras</th>
+                                    <th class="py-2 px-3">Comentarios</th>
+                                </tr>
+                            </thead>
+                            <tbody id="import-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+                <button type="button" onclick="closeImportModal()" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm">
+                    Cancelar
+                </button>
+                <button type="button" id="btn-confirm-import" disabled onclick="confirmAndSaveImport()" class="bg-emerald-600 disabled:opacity-40 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-xl text-xs sm:text-sm shadow transition flex items-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <span>Guardar en Base de Datos</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="bg-rose-100 p-2 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="font-bold text-lg text-slate-800" id="confirm-modal-title">Confirmar acción</h3>
+            </div>
+            <p class="text-sm text-slate-600" id="confirm-modal-message">¿Estás seguro de realizar esta acción?</p>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-xl text-sm">Cancelar</button>
+                <button id="confirm-modal-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2 rounded-xl text-sm">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor para Zona Imprimible Dinámica -->
+    <div id="printable-area" class="hidden"></div>
+
+    <!-- Toast de Notificación Interna -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- ===================================================================== -->
+    <!-- LÓGICA DE APLICACIÓN + FIREBASE FIRESTORE                             -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // -------------------------------------------------------------------------
+        // 1. ESTADO GLOBAL Y VALORES POR DEFECTO
+        // -------------------------------------------------------------------------
+        const DEFAULT_SETTINGS = {
+            employeeName: 'Albertina',
+            hourlyRate: 4337.53,
+            baseDailyHours: 5,
+            overtime50Rate: 50,
+            overtime100Rate: 100,
+            seniorityYears: 1,
+            seniorityPercentPerYear: 1,
+            monthlyViaticoFixed: 40000,
+            monthlyNoRemDefault: 0,
+            arcaMode: 'auto',
+            arcaRates: {
+                lt12:     { aportes: 1580,  contribuciones: 410,  art: 4850 },
+                '12to16': { aportes: 2920,  contribuciones: 820,  art: 7250 },
+                gte16:    { aportes: 16800, contribuciones: 1850, art: 11400 }
+            },
+            notifEnabled: true,
+            notifTime: '16:35',
+            notifDays: [1, 2, 3, 4, 5]
+        };
+
+        const HISTORICAL_MONTHLY_PARAMS = {
+            '2025-12': { hourlyRate: 3494.25, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-01': { hourlyRate: 3494.25, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-02': { hourlyRate: 3567.00, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-03': { hourlyRate: 3599.86, monthlyViatico: 40000, noRemunerativo: 20000 },
+            '2026-04': { hourlyRate: 3599.87, monthlyViatico: 40000, noRemunerativo: 15000 },
+            '2026-05': { hourlyRate: 3805.10, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-06': { hourlyRate: 3862.18, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-07': { hourlyRate: 3996.45, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-08': { hourlyRate: 3996.45, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-09': { hourlyRate: 4185.00, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-10': { hourlyRate: 4337.53, monthlyViatico: 40000, noRemunerativo: 0 },
+            '2026-11': { hourlyRate: 4337.53, monthlyViatico: 40000, noRemunerativo: 0 }
+        };
+
+        let appState = {
+            selectedMonth: getCurrentMonthString(),
+            worklogs: [],
+            settings: { ...DEFAULT_SETTINGS },
+            monthlyParams: { ...HISTORICAL_MONTHLY_PARAMS },
+            payrolls: {},
+            users: [],
+            currentUser: null,
+            activeTab: 'registro',
+            activeReportSubtab: 'horas',
+            useFirestore: false,
+            userId: null,
+            lastNotifiedDate: null
+        };
+
+        let pendingImportData = {
+            logs: [],
+            monthParams: {}
+        };
+
+        let db = null;
+        let auth = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ninera-pro-app';
+
+        // -------------------------------------------------------------------------
+        // 2. INICIALIZACIÓN DE PERSISTENCIA (CLOUD FIRESTORE + FALLBACK LOCAL)
+        // -------------------------------------------------------------------------
+        function hashPassword(pwd) {
+            const cleanPwd = String(pwd || '');
+            try {
+                if (typeof CryptoJS !== 'undefined' && CryptoJS.SHA256) {
+                    return CryptoJS.SHA256(cleanPwd).toString();
+                }
+            } catch (_) {}
+            // Fallback determinístico si no cargó CryptoJS
+            let h = 2166136261;
+            for (let i = 0; i < cleanPwd.length; i++) {
+                h ^= cleanPwd.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return 'fb_' + (h >>> 0).toString(16);
+        }
+
+        function readLocalStore(key) {
+            try {
+                return localStorage.getItem(key);
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function writeLocalStore(key, value) {
+            try {
+                localStorage.setItem(key, value);
+            } catch (_) {}
+        }
+
+        function readSessionStore(key) {
+            try {
+                return sessionStorage.getItem(key);
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function writeSessionStore(key, value) {
+            try {
+                sessionStorage.setItem(key, value);
+            } catch (_) {}
+        }
+
+        function removeSessionStore(key) {
+            try {
+                sessionStorage.removeItem(key);
+            } catch (_) {}
+        }
+
+        function ensureDefaultLocalUsers() {
+            const defaultUsers = [
+                {
+                    id: 'usr_admin',
+                    email: 'admin@ninera.local',
+                    passwordHash: hashPassword('Ninera2026!'),
+                    role: 'admin'
+                }
+            ];
+            const raw = readLocalStore('ninera_users');
+            if (!raw) {
+                writeLocalStore('ninera_users', JSON.stringify(defaultUsers));
+                appState.users = defaultUsers;
+            } else {
+                try {
+                    const parsed = JSON.parse(raw);
+                    appState.users = Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultUsers;
+                } catch (_) {
+                    appState.users = defaultUsers;
+                }
+            }
+            renderUsersList();
+        }
+
+        function updateLoginVisibility() {
+            const loginScreen = document.getElementById('login-screen');
+            const headerLabel = document.getElementById('header-user-label');
+            if (!loginScreen) return;
+            if (appState.currentUser) {
+                loginScreen.classList.add('hidden');
+                if (headerLabel) headerLabel.textContent = `Salir (${appState.currentUser.email.split('@')[0]})`;
+            } else {
+                loginScreen.classList.remove('hidden');
+            }
+        }
+
+        window.handleLoginSubmit = async function(e) {
+            e.preventDefault();
+            const emailInput = document.getElementById('login-email');
+            const passwordInput = document.getElementById('login-password');
+            const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
+            const password = passwordInput ? passwordInput.value : '';
+            const errEl = document.getElementById('login-error-msg');
+            const submitBtn = document.getElementById('btn-login-submit');
+            if (errEl) errEl.classList.add('hidden');
+
+            if (!email || !password) {
+                if (errEl) {
+                    errEl.textContent = 'Ingresa tu correo y contraseña.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+
+            try {
+                if (appState.useFirestore && auth) {
+                    const cred = await signInWithEmailAndPassword(auth, email, password);
+                    appState.currentUser = { email: cred.user.email || email, uid: cred.user.uid };
+                    appState.userId = cred.user.uid;
+                    writeSessionStore('ninera_session_user', JSON.stringify(appState.currentUser));
+                    await setupFirestoreListeners(cred.user.uid);
+                    updateLoginVisibility();
+                    showToast(`Sesión iniciada como ${email}`, 'success');
+                    return;
+                }
+
+                ensureDefaultLocalUsers();
+                const inputHash = hashPassword(password);
+                const found = appState.users.find(u => {
+                    if (u.email.toLowerCase() !== email) return false;
+                    if (u.passwordHash === inputHash) return true;
+                    if (u.password === password) return true;
+                    if (email === 'admin@ninera.local' && password === 'Ninera2026!') return true;
+                    return false;
+                });
+
+                if (!found) {
+                    if (errEl) {
+                        errEl.textContent = 'Correo o contraseña incorrectos. En modo local usa admin@ninera.local y Ninera2026!';
+                        errEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                appState.currentUser = { email: found.email, role: found.role || 'admin' };
+                appState.userId = found.id;
+                writeSessionStore('ninera_session_user', JSON.stringify(appState.currentUser));
+                loadFromLocalStorage();
+                updateLoginVisibility();
+                showToast(`Bienvenido/a ${found.email}`, 'success');
+            } catch (err) {
+                console.error('Error de login:', err);
+                if (errEl) {
+                    const detail = err && (err.code || err.message) ? ` (${err.code || err.message})` : '';
+                    errEl.textContent = `No se pudo iniciar sesión${detail}. Verifica tus credenciales o conexión.`;
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        };
+
+        window.handleLogout = async function() {
+            removeSessionStore('ninera_session_user');
+            appState.currentUser = null;
+            if (appState.useFirestore && auth) {
+                try {
+                    await signOut(auth);
+                    await signInAnonymously(auth);
+                } catch (_) {}
+            }
+            const pwdEl = document.getElementById('login-password');
+            if (pwdEl) pwdEl.value = '';
+            updateLoginVisibility();
+            showToast('Sesión cerrada', 'info');
+        };
+
+        window.handleCreateUserAccount = async function() {
+            const email = document.getElementById('new-user-email').value.trim().toLowerCase();
+            const password = document.getElementById('new-user-password').value;
+            const role = document.getElementById('new-user-role').value;
+
+            if (!email || !email.includes('@')) {
+                showToast('Ingresa un correo electrónico válido', 'info');
+                return;
+            }
+            if (!password || password.length < 6) {
+                showToast('La contraseña debe tener al menos 6 caracteres', 'info');
+                return;
+            }
+
+            try {
+                if (appState.useFirestore && auth) {
+                    const prevUser = appState.currentUser;
+                    await createUserWithEmailAndPassword(auth, email, password);
+                    if (prevUser && prevUser.email) {
+                        const savedPwd = document.getElementById('login-password').value;
+                        if (savedPwd) {
+                            await signInWithEmailAndPassword(auth, prevUser.email, savedPwd);
+                        }
+                    }
+                    if (db && appState.userId) {
+                        const userDocId = email.replace(/[^a-zA-Z0-9]/g, '_');
+                        await setDoc(doc(db, 'artifacts', appId, 'users', appState.userId, 'directory_users', userDocId), {
+                            email,
+                            role,
+                            createdAt: new Date().toISOString()
+                        });
+                    }
+                    showToast(`Usuario ${email} dado de alta en Firebase Auth`, 'success');
+                } else {
+                    ensureDefaultLocalUsers();
+                    if (appState.users.some(u => u.email.toLowerCase() === email)) {
+                        showToast('Ese correo ya está dado de alta', 'info');
+                        return;
+                    }
+                    appState.users.push({
+                        id: 'usr_' + Date.now(),
+                        email,
+                        passwordHash: hashPassword(password),
+                        role
+                    });
+                    writeLocalStore('ninera_users', JSON.stringify(appState.users));
+                    renderUsersList();
+                    showToast(`Usuario ${email} dado de alta`, 'success');
+                }
+                document.getElementById('new-user-email').value = '';
+                document.getElementById('new-user-password').value = '';
+            } catch (err) {
+                showToast('Error al crear usuario. Verifica Firebase Auth o el correo.', 'info');
+            }
+        };
+
+        window.deleteLocalUser = function(userId) {
+            if (userId === 'usr_admin') {
+                showToast('No se puede eliminar la cuenta admin inicial', 'info');
+                return;
+            }
+            appState.users = appState.users.filter(u => u.id !== userId);
+            writeLocalStore('ninera_users', JSON.stringify(appState.users));
+            renderUsersList();
+            showToast('Usuario eliminado', 'info');
+        };
+
+        function renderUsersList() {
+            const container = document.getElementById('users-list-container');
+            if (!container) return;
+            if (!appState.users || appState.users.length === 0) {
+                container.innerHTML = `<p class="text-slate-400">Sin usuarios listados.</p>`;
+                return;
+            }
+            container.innerHTML = appState.users.map(u => `
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                    <div>
+                        <span class="font-semibold text-slate-800">${u.email}</span>
+                        <span class="ml-1.5 text-[10px] uppercase px-1.5 py-0.5 rounded bg-brand-100 text-brand-800 font-bold">${u.role || 'usuario'}</span>
+                    </div>
+                    ${u.id !== 'usr_admin' ? `<button type="button" onclick="deleteLocalUser('${u.id}')" class="text-slate-400 hover:text-rose-600 p-1" title="Eliminar usuario"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        async function initPersistence() {
+            const statusDot = document.getElementById('db-status-dot');
+            const statusText = document.getElementById('db-status-text');
+            const authModeLabel = document.getElementById('login-auth-mode-label');
+            const userHint = document.getElementById('user-management-hint');
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+                    appState.useFirestore = true;
+                    if (authModeLabel) authModeLabel.textContent = 'Firebase Auth + Firestore';
+                    if (userHint) userHint.textContent = 'Crea cuentas con correo/contraseña o administra usuarios desde Firebase Console → Authentication.';
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, async (user) => {
+                        if (user && !user.isAnonymous) {
+                            appState.userId = user.uid;
+                            appState.currentUser = { email: user.email || 'Usuario', uid: user.uid };
+                            if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                            if (statusText) statusText.textContent = 'Firestore (Nube)';
+                            await setupFirestoreListeners(user.uid);
+                            updateLoginVisibility();
+                        } else if (!appState.currentUser) {
+                            if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                            if (statusText) statusText.textContent = 'Autenticación requerida';
+                            updateLoginVisibility();
+                        }
+                    });
+                } else {
+                    throw new Error('Sin configuración cloud');
+                }
+            } catch (err) {
+                appState.useFirestore = false;
+                auth = null;
+                db = null;
+                if (authModeLabel) authModeLabel.textContent = 'LocalStorage (Navegador)';
+                if (userHint) userHint.textContent = 'Da de alta usuarios aquí mismo o edítalos en el almacenamiento local del navegador.';
+                if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-sky-500';
+                if (statusText) statusText.textContent = 'LocalStorage';
+                ensureDefaultLocalUsers();
+
+                const savedSession = readSessionStore('ninera_session_user');
+                if (savedSession) {
+                    try {
+                        appState.currentUser = JSON.parse(savedSession);
+                        loadFromLocalStorage();
+                    } catch (_) {}
+                }
+                updateLoginVisibility();
+            }
+        }
+
+        async function setupFirestoreListeners(uid) {
+            if (!db || !uid) return;
+
+            const settingsRef = doc(db, 'artifacts', appId, 'users', uid, 'settings', 'config');
+            onSnapshot(settingsRef, (snap) => {
+                if (snap.exists()) {
+                    appState.settings = { ...DEFAULT_SETTINGS, ...snap.data() };
+                    populateSettingsForm();
+                    refreshAllViews();
+                } else {
+                    saveSettingsToStorage(appState.settings);
+                }
+            }, (error) => console.error('Error settings:', error));
+
+            const logsCol = collection(db, 'artifacts', appId, 'users', uid, 'worklogs');
+            onSnapshot(logsCol, (snapshot) => {
+                const items = [];
+                snapshot.forEach(docSnap => items.push({ id: docSnap.id, ...docSnap.data() }));
+                items.sort((a, b) => a.date.localeCompare(b.date));
+                appState.worklogs = items;
+                refreshAllViews();
+                checkTodayReminderStatus();
+            }, (error) => console.error('Error worklogs:', error));
+
+            const payrollsCol = collection(db, 'artifacts', appId, 'users', uid, 'payrolls');
+            onSnapshot(payrollsCol, (snapshot) => {
+                const map = {};
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    map[d.id] = data;
+                    if (data.hourlyRate !== undefined || data.monthlyViatico !== undefined || data.noRemunerativo !== undefined) {
+                        appState.monthlyParams[d.id] = {
+                            hourlyRate: data.hourlyRate ?? appState.settings.hourlyRate,
+                            monthlyViatico: data.monthlyViatico ?? appState.settings.monthlyViaticoFixed,
+                            noRemunerativo: data.noRemunerativo ?? appState.settings.monthlyNoRemDefault
+                        };
+                    }
+                });
+                appState.payrolls = map;
+                refreshAllViews();
+            }, (error) => console.error('Error payrolls:', error));
+
+            const usersCol = collection(db, 'artifacts', appId, 'users', uid, 'directory_users');
+            onSnapshot(usersCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+                appState.users = list;
+                renderUsersList();
+            }, (error) => console.error('Error directory_users:', error));
+        }
+
+        function loadFromLocalStorage() {
+            const savedSettings = readLocalStore('ninera_settings');
+            if (savedSettings) appState.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) };
+
+            const savedMonthlyParams = readLocalStore('ninera_monthly_params');
+            if (savedMonthlyParams) appState.monthlyParams = { ...HISTORICAL_MONTHLY_PARAMS, ...JSON.parse(savedMonthlyParams) };
+
+            const savedLogs = readLocalStore('ninera_worklogs');
+            if (savedLogs) {
+                appState.worklogs = JSON.parse(savedLogs);
+            } else {
+                seedDemoData(false);
+            }
+
+            const savedPayrolls = readLocalStore('ninera_payrolls');
+            if (savedPayrolls) appState.payrolls = JSON.parse(savedPayrolls);
+
+            populateSettingsForm();
+            refreshAllViews();
+            checkTodayReminderStatus();
+        }
+
+        async function saveWorklogToStorage(logObj) {
+            if (appState.useFirestore && db && appState.userId) {
+                const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'worklogs', logObj.id);
+                await setDoc(ref, logObj);
+            } else {
+                const idx = appState.worklogs.findIndex(x => x.id === logObj.id);
+                if (idx >= 0) appState.worklogs[idx] = logObj;
+                else appState.worklogs.push(logObj);
+                appState.worklogs.sort((a, b) => a.date.localeCompare(b.date));
+                writeLocalStore('ninera_worklogs', JSON.stringify(appState.worklogs));
+                refreshAllViews();
+                checkTodayReminderStatus();
+            }
+        }
+
+        async function deleteWorklogFromStorage(logId) {
+            if (appState.useFirestore && db && appState.userId) {
+                const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'worklogs', logId);
+                await deleteDoc(ref);
+            } else {
+                appState.worklogs = appState.worklogs.filter(x => x.id !== logId);
+                writeLocalStore('ninera_worklogs', JSON.stringify(appState.worklogs));
+                refreshAllViews();
+                checkTodayReminderStatus();
+            }
+        }
+
+        async function saveSettingsToStorage(newSettings) {
+            appState.settings = newSettings;
+            if (appState.useFirestore && db && appState.userId) {
+                const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'settings', 'config');
+                await setDoc(ref, newSettings);
+            } else {
+                writeLocalStore('ninera_settings', JSON.stringify(newSettings));
+                refreshAllViews();
+            }
+        }
+
+        async function savePayrollToStorage(monthKey, payrollData) {
+            appState.payrolls[monthKey] = { ...(appState.payrolls[monthKey] || {}), ...payrollData };
+            if (payrollData.hourlyRate !== undefined || payrollData.monthlyViatico !== undefined || payrollData.noRemunerativo !== undefined) {
+                appState.monthlyParams[monthKey] = {
+                    hourlyRate: Number(payrollData.hourlyRate ?? getMonthConfig(monthKey).hourlyRate),
+                    monthlyViatico: Number(payrollData.monthlyViatico ?? getMonthConfig(monthKey).monthlyViatico),
+                    noRemunerativo: Number(payrollData.noRemunerativo ?? getMonthConfig(monthKey).noRemunerativo)
+                };
+            }
+            if (appState.useFirestore && db && appState.userId) {
+                const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'payrolls', monthKey);
+                await setDoc(ref, appState.payrolls[monthKey], { merge: true });
+            } else {
+                writeLocalStore('ninera_payrolls', JSON.stringify(appState.payrolls));
+                writeLocalStore('ninera_monthly_params', JSON.stringify(appState.monthlyParams));
+                refreshAllViews();
+            }
+        }
+
+        function getMonthConfig(monthStr) {
+            const mp = appState.monthlyParams[monthStr] || {};
+            return {
+                hourlyRate: mp.hourlyRate !== undefined ? Number(mp.hourlyRate) : Number(appState.settings.hourlyRate),
+                monthlyViatico: mp.monthlyViatico !== undefined ? Number(mp.monthlyViatico) : Number(appState.settings.monthlyViaticoFixed),
+                noRemunerativo: mp.noRemunerativo !== undefined ? Number(mp.noRemunerativo) : Number(appState.settings.monthlyNoRemDefault)
+            };
+        }
+
+        // -------------------------------------------------------------------------
+        // 3. DATOS HISTÓRICOS DE EJEMPLO (ALBERTINA 2025-2026)
+        // -------------------------------------------------------------------------
+        window.seedDemoData = async function(showToastMsg = true) {
+            const rawRows = [
+                ['2025-12-08', 'FERIADO', '', '', 5, 0, 'Feriado'],
+                ['2025-12-09', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2025-12-10', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2025-12-11', 'NORMAL', '11:30', '17:00', 5, 0.5, ''],
+                ['2025-12-12', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2025-12-25', 'FERIADO', '', '', 5, 0, 'Navidad'],
+                ['2026-01-05', 'VACACIONES', '', '', 5, 0, 'Vacaciones'],
+                ['2026-01-06', 'VACACIONES', '', '', 5, 0, 'Vacaciones'],
+                ['2026-01-07', 'VACACIONES', '', '', 5, 0, 'Vacaciones'],
+                ['2026-01-08', 'VACACIONES', '', '', 5, 0, 'Vacaciones'],
+                ['2026-01-09', 'VACACIONES', '', '', 5, 0, 'Vacaciones'],
+                ['2026-10-01', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-10-02', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-10-05', 'NORMAL', '11:30', '17:00', 5, 0.5, ''],
+                ['2026-10-06', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-10-07', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-11-02', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-11-03', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-11-04', 'NORMAL', '11:30', '17:00', 5, 0.5, ''],
+                ['2026-11-05', 'NORMAL', '11:30', '16:30', 5, 0, ''],
+                ['2026-11-06', 'NORMAL', '11:30', '16:30', 5, 0, '']
+            ];
+
+            for (const [date, type, startTime, endTime, norm, ext, notes] of rawRows) {
+                await saveWorklogToStorage({
+                    id: 'log_' + date,
+                    date,
+                    type,
+                    holidayWorked: false,
+                    startTime,
+                    endTime,
+                    manualNormal: norm,
+                    manualExtra: ext,
+                    notes
+                });
+            }
+
+            for (const [mKey, params] of Object.entries(HISTORICAL_MONTHLY_PARAMS)) {
+                await savePayrollToStorage(mKey, params);
+            }
+
+            if (showToastMsg) {
+                showToast('Historial de ejemplo cargado', 'success');
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 4. MOTOR DE CÁLCULO DIARIO Y LIQUIDACIÓN MENSUAL
+        // -------------------------------------------------------------------------
+        function parseDurationHours(startStr, endStr) {
+            if (!startStr || !endStr) return 0;
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            let diffMins = (eh * 60 + em) - (sh * 60 + sm);
+            if (diffMins < 0) diffMins += 24 * 60;
+            return Math.round((diffMins / 60) * 100) / 100;
+        }
+
+        function calculateDayMetrics(log, settings = appState.settings) {
+            const baseDaily = Number(settings.baseDailyHours) || 5;
+            const monthStr = (log.date || appState.selectedMonth).slice(0, 7);
+            const rate = getMonthConfig(monthStr).hourlyRate;
+            const mult50 = 1 + (Number(settings.overtime50Rate) || 50) / 100;
+            const mult100 = 1 + (Number(settings.overtime100Rate) || 100) / 100;
+            const type = (log.type || 'NORMAL').toUpperCase();
+
+            let totalHours = 0;
+            let normalHours = 0;
+            let extra50Hours = 0;
+            let extra100Hours = 0;
+            let holidayPaidHours = 0;
+            let vacationHours = 0;
+            let basePay = 0;
+
+            if (type === 'COMPENSO') {
+                totalHours = 0;
+                basePay = 0;
+            } else if (type === 'VACACIONES') {
+                vacationHours = (log.manualNormal !== undefined && log.manualNormal !== '') ? Number(log.manualNormal) : baseDaily;
+                totalHours = vacationHours;
+                basePay = vacationHours * rate;
+            } else if (type === 'FERIADO') {
+                if (log.holidayWorked) {
+                    totalHours = parseDurationHours(log.startTime, log.endTime);
+                    extra100Hours = (log.manualExtra !== undefined && log.manualExtra !== '') ? Number(log.manualExtra) : totalHours;
+                    basePay = extra100Hours * rate * mult100;
+                } else {
+                    holidayPaidHours = (log.manualNormal !== undefined && log.manualNormal !== '') ? Number(log.manualNormal) : baseDaily;
+                    totalHours = holidayPaidHours;
+                    basePay = holidayPaidHours * rate;
+                }
+            } else {
+                if (log.manualNormal !== undefined && log.manualNormal !== '' && log.manualExtra !== undefined && log.manualExtra !== '') {
+                    normalHours = Number(log.manualNormal) || 0;
+                    extra50Hours = Number(log.manualExtra) || 0;
+                    totalHours = normalHours + extra50Hours;
+                } else {
+                    totalHours = parseDurationHours(log.startTime, log.endTime);
+                    if (totalHours <= baseDaily) {
+                        normalHours = totalHours;
+                        extra50Hours = 0;
+                    } else {
+                        normalHours = baseDaily;
+                        extra50Hours = Math.round((totalHours - baseDaily) * 100) / 100;
+                    }
+                }
+                basePay = (normalHours * rate) + (extra50Hours * rate * mult50);
+            }
+
+            return {
+                totalHours,
+                normalHours,
+                extra50Hours,
+                extra100Hours,
+                holidayPaidHours,
+                vacationHours,
+                basePay
+            };
+        }
+
+        function calculateMonthlyPayroll(monthStr) {
+            const settings = appState.settings;
+            const mCfg = getMonthConfig(monthStr);
+            const rate = mCfg.hourlyRate;
+            const mult50 = 1 + (Number(settings.overtime50Rate) || 50) / 100;
+            const mult100 = 1 + (Number(settings.overtime100Rate) || 100) / 100;
+
+            const monthLogs = appState.worklogs.filter(l => l.date.startsWith(monthStr));
+
+            let sumNormalHours = 0;
+            let sumExtra50Hours = 0;
+            let sumExtra100Hours = 0;
+            let sumHolidayPaidHours = 0;
+            let sumVacationHours = 0;
+            let vacationDaysCount = 0;
+            let holidayDaysCount = 0;
+            let compensoDaysCount = 0;
+
+            monthLogs.forEach(log => {
+                const m = calculateDayMetrics(log, settings);
+                const t = (log.type || 'NORMAL').toUpperCase();
+                sumNormalHours += m.normalHours;
+                sumExtra50Hours += m.extra50Hours;
+                sumExtra100Hours += m.extra100Hours;
+                sumHolidayPaidHours += m.holidayPaidHours;
+                sumVacationHours += m.vacationHours;
+                if (t === 'VACACIONES') vacationDaysCount++;
+                if (t === 'FERIADO') holidayDaysCount++;
+                if (t === 'COMPENSO') compensoDaysCount++;
+            });
+
+            const totalNormalAndHolidayBaseHours = sumNormalHours + sumHolidayPaidHours;
+            const amountNormal = totalNormalAndHolidayBaseHours * rate;
+            const amountExtra50 = sumExtra50Hours * rate * mult50;
+            const amountExtra100 = sumExtra100Hours * rate * mult100;
+            const amountVacation = sumVacationHours * rate;
+
+            const remunerativeSubtotal = amountNormal + amountExtra50 + amountExtra100 + amountVacation;
+            const seniorityPercentTotal = (Number(settings.seniorityYears) || 0) * (Number(settings.seniorityPercentPerYear) || 0);
+            const amountSeniority = remunerativeSubtotal * (seniorityPercentTotal / 100);
+
+            const monthlyViatico = monthLogs.length > 0 || appState.monthlyParams[monthStr] ? Number(mCfg.monthlyViatico) : 0;
+            const noRemunerativo = Number(mCfg.noRemunerativo) || 0;
+            const totalGross = remunerativeSubtotal + amountSeniority + monthlyViatico + noRemunerativo;
+
+            const totalWorkedAndPaidHours = totalNormalAndHolidayBaseHours + sumExtra50Hours + sumExtra100Hours + sumVacationHours;
+            const weeklyAvgHours = totalWorkedAndPaidHours / 4.33;
+
+            let scaleKey = 'gte16';
+            let scaleLabel = '16 horas o más semanales';
+            if (settings.arcaMode !== 'auto') {
+                scaleKey = settings.arcaMode;
+            } else {
+                if (weeklyAvgHours < 12) scaleKey = 'lt12';
+                else if (weeklyAvgHours < 16) scaleKey = '12to16';
+                else scaleKey = 'gte16';
+            }
+
+            if (scaleKey === 'lt12') scaleLabel = 'Menos de 12 horas semanales';
+            else if (scaleKey === '12to16') scaleLabel = 'De 12 a 16 horas semanales';
+            else scaleLabel = '16 horas o más semanales';
+
+            const arcaObj = settings.arcaRates[scaleKey] || DEFAULT_SETTINGS.arcaRates.gte16;
+            const arcaAportes = totalWorkedAndPaidHours > 0 ? Number(arcaObj.aportes) : 0;
+            const arcaContribuciones = totalWorkedAndPaidHours > 0 ? Number(arcaObj.contribuciones) : 0;
+            const arcaArt = totalWorkedAndPaidHours > 0 ? Number(arcaObj.art) : 0;
+            const arcaTotal = arcaAportes + arcaContribuciones + arcaArt;
+
+            return {
+                monthStr,
+                logs: monthLogs,
+                sumNormalHours,
+                sumHolidayPaidHours,
+                totalNormalAndHolidayBaseHours,
+                sumExtra50Hours,
+                sumExtra100Hours,
+                sumVacationHours,
+                vacationDaysCount,
+                holidayDaysCount,
+                compensoDaysCount,
+                rate,
+                mult50,
+                mult100,
+                amountNormal,
+                amountExtra50,
+                amountExtra100,
+                amountVacation,
+                remunerativeSubtotal,
+                seniorityPercentTotal,
+                amountSeniority,
+                monthlyViatico,
+                noRemunerativo,
+                totalGross,
+                totalWorkedAndPaidHours,
+                weeklyAvgHours,
+                scaleKey,
+                scaleLabel,
+                arcaAportes,
+                arcaContribuciones,
+                arcaArt,
+                arcaTotal
+            };
+        }
+
+        // -------------------------------------------------------------------------
+        // 5. RENDERIZADO DE VISTAS E INTERFAZ
+        // -------------------------------------------------------------------------
+        function refreshAllViews() {
+            const setValIfExists = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+            };
+            const setTextIfExists = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+
+            setValIfExists('global-month-picker', appState.selectedMonth);
+            setValIfExists('payroll-month-picker', appState.selectedMonth);
+            setValIfExists('reports-month-picker', appState.selectedMonth);
+
+            const payroll = calculateMonthlyPayroll(appState.selectedMonth);
+
+            setTextIfExists('kpi-normal-hours', `${formatNumber(payroll.totalNormalAndHolidayBaseHours)} hs`);
+            const totalExtras = payroll.sumExtra50Hours + payroll.sumExtra100Hours;
+            setTextIfExists('kpi-extra-hours', `${formatNumber(totalExtras)} hs`);
+            setTextIfExists('kpi-special-days', `${formatNumber(payroll.sumVacationHours)} hs vac.`);
+            setTextIfExists('kpi-estimated-gross', formatCurrency(payroll.totalGross));
+
+            const mCfg = getMonthConfig(appState.selectedMonth);
+            setValIfExists('month-param-hourly-rate', mCfg.hourlyRate);
+            setValIfExists('month-param-viatico', mCfg.monthlyViatico);
+            setValIfExists('month-param-norem', mCfg.noRemunerativo);
+
+            renderCalendar(appState.selectedMonth, payroll.logs);
+            renderLogsTable(payroll.logs);
+            renderPayrollView(payroll);
+            renderHoursReport(payroll);
+            renderContributionsReport();
+            updateFormPreview();
+        }
+
+        function renderCalendar(monthStr, monthLogs) {
+            const grid = document.getElementById('calendar-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            const [year, month] = monthStr.split('-').map(Number);
+            const firstDay = new Date(year, month - 1, 1);
+            const daysInMonth = new Date(year, month, 0).getDate();
+            
+            const monthName = firstDay.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            const titleEl = document.getElementById('calendar-month-title');
+            if (titleEl) titleEl.textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+            const logsMap = {};
+            monthLogs.forEach(l => { logsMap[l.date] = l; });
+            const todayISO = formatDateISO(new Date());
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateISO = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const log = logsMap[dateISO];
+                const isToday = dateISO === todayISO;
+                const dow = new Date(year, month - 1, d).getDay();
+                const isWeekend = dow === 0 || dow === 6;
+
+                let cellClasses = 'h-14 sm:h-16 rounded-xl border p-1.5 flex flex-col justify-between cursor-pointer transition hover:shadow-sm ';
+                let badgeHTML = '';
+
+                if (log) {
+                    const m = calculateDayMetrics(log);
+                    const t = (log.type || 'NORMAL').toUpperCase();
+                    if (t === 'VACACIONES') {
+                        cellClasses += 'bg-sky-50 border-sky-200 hover:border-sky-400';
+                        badgeHTML = `<span class="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded truncate">Vacac.</span>`;
+                    } else if (t === 'FERIADO') {
+                        cellClasses += 'bg-purple-50 border-purple-200 hover:border-purple-400';
+                        badgeHTML = `<span class="text-[10px] font-bold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded truncate">Feriado</span>`;
+                    } else if (t === 'COMPENSO') {
+                        cellClasses += 'bg-slate-100 border-slate-300 hover:border-slate-400';
+                        badgeHTML = `<span class="text-[10px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded truncate">Compenso</span>`;
+                    } else if (m.extra50Hours > 0) {
+                        cellClasses += 'bg-amber-50 border-amber-200 hover:border-amber-400';
+                        badgeHTML = `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded truncate">${formatNumber(m.totalHours)}h (+${formatNumber(m.extra50Hours)})</span>`;
+                    } else {
+                        cellClasses += 'bg-emerald-50/70 border-emerald-200 hover:border-emerald-400';
+                        badgeHTML = `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded truncate">${formatNumber(m.totalHours)} hs</span>`;
+                    }
+                } else {
+                    cellClasses += isWeekend ? 'bg-slate-50 border-slate-100 text-slate-400' : 'bg-white border-slate-200 hover:border-brand-400';
+                }
+
+                if (isToday) {
+                    cellClasses += ' ring-2 ring-brand-500 ring-offset-1';
+                }
+
+                grid.innerHTML += `
+                    <div onclick="selectCalendarDate('${dateISO}')" class="${cellClasses}" title="Clic para cargar o editar el ${formatDateShort(dateISO)}">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold ${isToday ? 'text-brand-700' : 'text-slate-700'}">${d}</span>
+                            ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>' : ''}
+                        </div>
+                        <div class="w-full overflow-hidden">${badgeHTML}</div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderLogsTable(logs) {
+            const tbody = document.getElementById('logs-table-body');
+            document.getElementById('logs-count-badge').textContent = `${logs.length} registro${logs.length === 1 ? '' : 's'}`;
+
+            if (logs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                            No hay jornadas registradas en este mes. Usa el formulario, el calendario o importa un archivo.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = logs.map(log => {
+                const m = calculateDayMetrics(log);
+                const t = (log.type || 'NORMAL').toUpperCase();
+                let typeBadge = '';
+                if (t === 'NORMAL') {
+                    typeBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">NORMAL</span>`;
+                } else if (t === 'FERIADO') {
+                    typeBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">FERIADO ${log.holidayWorked ? '(Trab.)' : ''}</span>`;
+                } else if (t === 'VACACIONES') {
+                    typeBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">VACACIONES</span>`;
+                } else {
+                    typeBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300">COMPENSO</span>`;
+                }
+
+                const scheduleText = (!log.startTime || !log.endTime)
+                    ? '<span class="text-slate-400 text-xs">—</span>'
+                    : `<span class="font-medium text-slate-700">${log.startTime} - ${log.endTime}</span>`;
+
+                const extrasTotal = m.extra50Hours + m.extra100Hours;
+                const baseDayHours = m.normalHours + m.holidayPaidHours + m.vacationHours;
+                const hoursBreakdown = `
+                    <span class="font-semibold text-slate-800">${formatNumber(baseDayHours)}h</span>
+                    ${extrasTotal > 0 ? `<span class="text-amber-600 font-bold text-xs ml-1">+${formatNumber(extrasTotal)}h ext</span>` : ''}
+                `;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-4 font-medium text-slate-800 whitespace-nowrap">
+                            ${formatDateShort(log.date)}
+                            <span class="block text-[11px] text-slate-400 capitalize">${getDayName(log.date)}</span>
+                        </td>
+                        <td class="py-3 px-3 whitespace-nowrap">${typeBadge}</td>
+                        <td class="py-3 px-3 whitespace-nowrap text-xs">${scheduleText}</td>
+                        <td class="py-3 px-3 text-right whitespace-nowrap">${hoursBreakdown}</td>
+                        <td class="py-3 px-3 text-right font-bold text-slate-800 whitespace-nowrap">${formatCurrency(m.basePay)}</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                            <button onclick="editWorklog('${log.id}')" class="text-slate-500 hover:text-brand-600 p-1.5 rounded-lg hover:bg-brand-50 transition" title="Editar">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="confirmDeleteWorklog('${log.id}')" class="text-slate-500 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Eliminar">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderPayrollView(p) {
+            const [year, month] = p.monthStr.split('-').map(Number);
+            const periodTitle = new Date(year, month - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            
+            document.getElementById('receipt-period-label').textContent = periodTitle;
+            document.getElementById('receipt-employee-info').textContent = `Trabajadora: ${appState.settings.employeeName || 'Albertina'}`;
+            document.getElementById('receipt-hourly-rate-label').textContent = `Valor Hora Mes: ${formatCurrencyExact(p.rate)}`;
+
+            const rows = [];
+
+            rows.push(`
+                <tr>
+                    <td class="py-3 px-2 font-medium text-slate-800">Horas Normales (incl. ${p.holidayDaysCount} feriado${p.holidayDaysCount === 1 ? '' : 's'} pago${p.holidayDaysCount === 1 ? '' : 's'})</td>
+                    <td class="py-3 px-2 text-center text-slate-600">${formatNumber(p.totalNormalAndHolidayBaseHours)} hs</td>
+                    <td class="py-3 px-2 text-right text-slate-600">${formatCurrencyExact(p.rate)}</td>
+                    <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.amountNormal)}</td>
+                </tr>
+            `);
+
+            if (p.sumExtra50Hours > 0) {
+                rows.push(`
+                    <tr>
+                        <td class="py-3 px-2 font-medium text-slate-800">Horas Extras (+${appState.settings.overtime50Rate}%)</td>
+                        <td class="py-3 px-2 text-center text-amber-700 font-semibold">${formatNumber(p.sumExtra50Hours)} hs</td>
+                        <td class="py-3 px-2 text-right text-slate-600">${formatCurrencyExact(p.rate * p.mult50)}</td>
+                        <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.amountExtra50)}</td>
+                    </tr>
+                `);
+            }
+
+            if (p.sumExtra100Hours > 0) {
+                rows.push(`
+                    <tr>
+                        <td class="py-3 px-2 font-medium text-slate-800">Horas Feriados Trabajados (+${appState.settings.overtime100Rate}%)</td>
+                        <td class="py-3 px-2 text-center text-purple-700 font-semibold">${formatNumber(p.sumExtra100Hours)} hs</td>
+                        <td class="py-3 px-2 text-right text-slate-600">${formatCurrencyExact(p.rate * p.mult100)}</td>
+                        <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.amountExtra100)}</td>
+                    </tr>
+                `);
+            }
+
+            if (p.sumVacationHours > 0) {
+                rows.push(`
+                    <tr>
+                        <td class="py-3 px-2 font-medium text-slate-800">Horas Vacaciones (${p.vacationDaysCount} día${p.vacationDaysCount > 1 ? 's' : ''})</td>
+                        <td class="py-3 px-2 text-center text-sky-700 font-semibold">${formatNumber(p.sumVacationHours)} hs</td>
+                        <td class="py-3 px-2 text-right text-slate-600">${formatCurrencyExact(p.rate)}</td>
+                        <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.amountVacation)}</td>
+                    </tr>
+                `);
+            }
+
+            rows.push(`
+                <tr class="bg-slate-50/60">
+                    <td class="py-3 px-2 font-medium text-slate-800">Antigüedad (${appState.settings.seniorityYears} año${appState.settings.seniorityYears == 1 ? '' : 's'} × ${appState.settings.seniorityPercentPerYear}%)</td>
+                    <td class="py-3 px-2 text-center text-slate-600">${formatNumber(p.seniorityPercentTotal)}%</td>
+                    <td class="py-3 px-2 text-right text-slate-600">s/ ${formatCurrency(p.remunerativeSubtotal)}</td>
+                    <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.amountSeniority)}</td>
+                </tr>
+            `);
+
+            if (p.noRemunerativo > 0) {
+                rows.push(`
+                    <tr>
+                        <td class="py-3 px-2 font-medium text-slate-800">Suma No Remunerativa / Bono Mensual</td>
+                        <td class="py-3 px-2 text-center text-slate-500 text-xs">No remun.</td>
+                        <td class="py-3 px-2 text-right text-slate-500">-</td>
+                        <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.noRemunerativo)}</td>
+                    </tr>
+                `);
+            }
+
+            rows.push(`
+                <tr>
+                    <td class="py-3 px-2 font-medium text-slate-800">Viático Mensual Fijo</td>
+                    <td class="py-3 px-2 text-center text-slate-500 text-xs">Mensual</td>
+                    <td class="py-3 px-2 text-right text-slate-500">-</td>
+                    <td class="py-3 px-2 text-right font-semibold text-slate-800">${formatCurrency(p.monthlyViatico)}</td>
+                </tr>
+            `);
+
+            document.getElementById('payroll-concepts-body').innerHTML = rows.join('');
+            document.getElementById('payroll-total-gross').textContent = formatCurrency(p.totalGross);
+
+            document.getElementById('receipt-arca-category').textContent = `Escala: ${p.scaleLabel}`;
+            document.getElementById('receipt-arca-aportes').textContent = formatCurrency(p.arcaAportes);
+            document.getElementById('receipt-arca-contribuciones').textContent = formatCurrency(p.arcaContribuciones);
+            document.getElementById('receipt-arca-art').textContent = formatCurrency(p.arcaArt);
+            document.getElementById('receipt-arca-total').textContent = formatCurrency(p.arcaTotal);
+        }
+
+        function renderHoursReport(p) {
+            const [year, month] = p.monthStr.split('-').map(Number);
+            const periodTitle = new Date(year, month - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            document.getElementById('report-hours-subtitle').textContent = `Período: ${periodTitle} · Base diaria: ${appState.settings.baseDailyHours} hs`;
+
+            const totalExtras = p.sumExtra50Hours + p.sumExtra100Hours;
+            document.getElementById('report-hours-summary-pill').textContent = `Normales: ${formatNumber(p.totalNormalAndHolidayBaseHours)} hs | Extras: ${formatNumber(totalExtras)} hs | Vacac.: ${formatNumber(p.sumVacationHours)} hs`;
+
+            const tbody = document.getElementById('report-hours-tbody');
+            const tfoot = document.getElementById('report-hours-tfoot');
+
+            if (p.logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No hay registros en este período para mostrar.</td></tr>`;
+                tfoot.innerHTML = '';
+                return;
+            }
+
+            tbody.innerHTML = p.logs.map(log => {
+                const m = calculateDayMetrics(log);
+                const dayNorm = m.normalHours + m.holidayPaidHours;
+                const dayExt = m.extra50Hours + m.extra100Hours;
+                const schedule = (!log.startTime || !log.endTime) ? '—' : `${log.startTime} a ${log.endTime}`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-medium text-slate-800">${formatDateShort(log.date)}</td>
+                        <td class="py-2.5 px-3 capitalize text-slate-600">${getDayName(log.date)}</td>
+                        <td class="py-2.5 px-3 font-medium">${log.type}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${schedule}</td>
+                        <td class="py-2.5 px-3 text-right">${formatNumber(dayNorm)} hs</td>
+                        <td class="py-2.5 px-3 text-right ${dayExt > 0 ? 'text-amber-700 font-bold' : 'text-slate-400'}">${formatNumber(dayExt)} hs</td>
+                        <td class="py-2.5 px-3 text-right ${m.vacationHours > 0 ? 'text-sky-700 font-bold' : 'text-slate-400'}">${formatNumber(m.vacationHours)} hs</td>
+                        <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${formatCurrency(m.basePay)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td colspan="4" class="py-3 px-3 text-right uppercase text-xs tracking-wider">Totales del Mes (${p.logs.length} días):</td>
+                    <td class="py-3 px-3 text-right">${formatNumber(p.totalNormalAndHolidayBaseHours)} hs</td>
+                    <td class="py-3 px-3 text-right text-amber-700">${formatNumber(totalExtras)} hs</td>
+                    <td class="py-3 px-3 text-right text-sky-700">${formatNumber(p.sumVacationHours)} hs</td>
+                    <td class="py-3 px-3 text-right text-brand-700">${formatCurrency(p.remunerativeSubtotal)}</td>
+                </tr>
+            `;
+        }
+
+        function renderContributionsReport() {
+            const p = calculateMonthlyPayroll(appState.selectedMonth);
+            const [year, month] = p.monthStr.split('-').map(Number);
+            const periodTitle = new Date(year, month - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+
+            document.getElementById('contrib-month-badge').textContent = periodTitle.charAt(0).toUpperCase() + periodTitle.slice(1);
+            document.getElementById('contrib-total-month-hours').textContent = `${formatNumber(p.totalWorkedAndPaidHours)} hs`;
+            document.getElementById('contrib-weekly-avg').textContent = `${formatNumber(p.weeklyAvgHours)} hs/sem`;
+            document.getElementById('contrib-scale-label').textContent = p.scaleLabel;
+            document.getElementById('contrib-scale-mode').textContent = appState.settings.arcaMode === 'auto' ? 'Calculado automáticamente según horas del mes' : 'Escala fijada manualmente en configuración';
+
+            document.getElementById('contrib-detail-tbody').innerHTML = `
+                <tr>
+                    <td class="py-3 px-4 font-semibold text-slate-800">Aportes Trabajador (Obra Social)</td>
+                    <td class="py-3 px-4 text-slate-600">Obra Social Personal Casas Particulares (OSPACP)</td>
+                    <td class="py-3 px-4"><span class="text-xs bg-slate-100 px-2 py-0.5 rounded font-medium">Empleador (VEP F.102)</span></td>
+                    <td class="py-3 px-4 text-right font-bold text-slate-800">${formatCurrency(p.arcaAportes)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 px-4 font-semibold text-slate-800">Contribuciones Patronales (Jubilación)</td>
+                    <td class="py-3 px-4 text-slate-600">ANSES / SIPA</td>
+                    <td class="py-3 px-4"><span class="text-xs bg-slate-100 px-2 py-0.5 rounded font-medium">Empleador</span></td>
+                    <td class="py-3 px-4 text-right font-bold text-slate-800">${formatCurrency(p.arcaContribuciones)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 px-4 font-semibold text-slate-800">Cuota Riesgos del Trabajo (ART)</td>
+                    <td class="py-3 px-4 text-slate-600">Aseguradora de Riesgos del Trabajo</td>
+                    <td class="py-3 px-4"><span class="text-xs bg-slate-100 px-2 py-0.5 rounded font-medium">Empleador</span></td>
+                    <td class="py-3 px-4 text-right font-bold text-slate-800">${formatCurrency(p.arcaArt)}</td>
+                </tr>
+            `;
+            document.getElementById('contrib-total-payable').textContent = formatCurrency(p.arcaTotal);
+
+            const uniqueMonths = Array.from(new Set([
+                appState.selectedMonth,
+                ...appState.worklogs.map(l => l.date.slice(0, 7)),
+                ...Object.keys(appState.payrolls)
+            ])).sort().reverse();
+
+            const histTbody = document.getElementById('contrib-history-tbody');
+            histTbody.innerHTML = uniqueMonths.map(mKey => {
+                const mp = calculateMonthlyPayroll(mKey);
+                const [y, m] = mKey.split('-').map(Number);
+                const mName = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'short', year: 'numeric' });
+                const isSelected = mKey === appState.selectedMonth;
+
+                return `
+                    <tr class="${isSelected ? 'bg-brand-50/50 font-medium' : 'hover:bg-slate-50'}">
+                        <td class="py-2.5 px-3 capitalize font-semibold text-slate-800">${mName} ${isSelected ? '•' : ''}</td>
+                        <td class="py-2.5 px-3 text-right">${formatNumber(mp.totalWorkedAndPaidHours)} hs</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600">${mp.scaleLabel}</td>
+                        <td class="py-2.5 px-3 text-right">${formatCurrency(mp.arcaAportes + mp.arcaContribuciones)}</td>
+                        <td class="py-2.5 px-3 text-right">${formatCurrency(mp.arcaArt)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-slate-800">${formatCurrency(mp.arcaTotal)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-brand-700">${formatCurrency(mp.totalGross)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // -------------------------------------------------------------------------
+        // 6. MANEJADORES DE FORMULARIO Y NAVEGACIÓN
+        // -------------------------------------------------------------------------
+        window.switchTab = function(tabName) {
+            appState.activeTab = tabName;
+            ['registro', 'liquidacion', 'informes', 'configuracion'].forEach(t => {
+                const viewEl = document.getElementById(`view-${t}`);
+                const btnEl = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    viewEl.classList.remove('hidden');
+                    btnEl.classList.add('border-brand-600', 'text-brand-700', 'font-semibold');
+                    btnEl.classList.remove('border-transparent', 'text-slate-500');
+                } else {
+                    viewEl.classList.add('hidden');
+                    btnEl.classList.remove('border-brand-600', 'text-brand-700', 'font-semibold');
+                    btnEl.classList.add('border-transparent', 'text-slate-500');
+                }
+            });
+            refreshAllViews();
+        };
+
+        window.handleMonthChange = function(newMonth) {
+            if (!newMonth) return;
+            appState.selectedMonth = newMonth;
+            refreshAllViews();
+        };
+
+        window.switchReportSubtab = function(subtab) {
+            appState.activeReportSubtab = subtab;
+            const btnHoras = document.getElementById('subtab-horas');
+            const btnContrib = document.getElementById('subtab-contribuciones');
+            const panelHoras = document.getElementById('report-panel-horas');
+            const panelContrib = document.getElementById('report-panel-contribuciones');
+
+            if (subtab === 'horas') {
+                btnHoras.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2';
+                btnContrib.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2';
+                panelHoras.classList.remove('hidden');
+                panelContrib.classList.add('hidden');
+            } else {
+                btnContrib.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2';
+                btnHoras.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2';
+                panelContrib.classList.remove('hidden');
+                panelHoras.classList.add('hidden');
+            }
+            refreshAllViews();
+        };
+
+        window.selectCalendarDate = function(dateISO) {
+            const existing = appState.worklogs.find(l => l.date === dateISO);
+            if (existing) {
+                editWorklog(existing.id);
+            } else {
+                resetLogForm();
+                document.getElementById('log-date').value = dateISO;
+                updateFormPreview();
+                document.getElementById('worklog-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        };
+
+        window.handleMonthlyParamChange = async function() {
+            const hourlyRate = Number(document.getElementById('month-param-hourly-rate').value) || 0;
+            const monthlyViatico = Number(document.getElementById('month-param-viatico').value) || 0;
+            const noRemunerativo = Number(document.getElementById('month-param-norem').value) || 0;
+
+            await savePayrollToStorage(appState.selectedMonth, {
+                hourlyRate,
+                monthlyViatico,
+                noRemunerativo
+            });
+            refreshAllViews();
+        };
+
+        window.handleTimeInputChange = function() {
+            const type = document.getElementById('log-type').value;
+            const startTime = document.getElementById('log-start').value;
+            const endTime = document.getElementById('log-end').value;
+            const baseDaily = Number(appState.settings.baseDailyHours) || 5;
+
+            if (type === 'NORMAL') {
+                const total = parseDurationHours(startTime, endTime);
+                const norm = Math.min(total, baseDaily);
+                const ext = Math.max(0, Math.round((total - baseDaily) * 100) / 100);
+                document.getElementById('log-manual-normal').value = norm;
+                document.getElementById('log-manual-extra').value = ext;
+            }
+            updateFormPreview();
+        };
+
+        window.handleLogTypeChange = function() {
+            const type = document.getElementById('log-type').value;
+            const holidayBox = document.getElementById('holiday-worked-container');
+            const timeBox = document.getElementById('time-inputs-container');
+            const baseDaily = Number(appState.settings.baseDailyHours) || 5;
+
+            if (type === 'FERIADO') {
+                holidayBox.classList.remove('hidden');
+                const worked = document.getElementById('log-holiday-worked').checked;
+                timeBox.classList.toggle('opacity-50', !worked);
+                document.getElementById('log-manual-normal').value = worked ? 0 : baseDaily;
+                document.getElementById('log-manual-extra').value = worked ? parseDurationHours(document.getElementById('log-start').value, document.getElementById('log-end').value) : 0;
+            } else if (type === 'VACACIONES') {
+                holidayBox.classList.add('hidden');
+                timeBox.classList.add('opacity-50');
+                document.getElementById('log-manual-normal').value = baseDaily;
+                document.getElementById('log-manual-extra').value = 0;
+            } else if (type === 'COMPENSO') {
+                holidayBox.classList.add('hidden');
+                timeBox.classList.add('opacity-50');
+                document.getElementById('log-manual-normal').value = 0;
+                document.getElementById('log-manual-extra').value = 0;
+            } else {
+                holidayBox.classList.add('hidden');
+                timeBox.classList.remove('opacity-50');
+                handleTimeInputChange();
+                return;
+            }
+            updateFormPreview();
+        };
+
+        window.updateFormPreview = function() {
+            const date = document.getElementById('log-date').value || formatDateISO(new Date());
+            const type = document.getElementById('log-type').value;
+            const holidayWorked = document.getElementById('log-holiday-worked').checked;
+            const startTime = document.getElementById('log-start').value;
+            const endTime = document.getElementById('log-end').value;
+            const manualNormal = document.getElementById('log-manual-normal').value;
+            const manualExtra = document.getElementById('log-manual-extra').value;
+
+            const timeBox = document.getElementById('time-inputs-container');
+            if (type === 'FERIADO') {
+                timeBox.classList.toggle('opacity-50', !holidayWorked);
+            }
+
+            const mockLog = {
+                date,
+                type,
+                holidayWorked,
+                startTime,
+                endTime,
+                manualNormal,
+                manualExtra
+            };
+
+            const m = calculateDayMetrics(mockLog);
+            document.getElementById('preview-total-hours').textContent = `${formatNumber(m.totalHours)} hs`;
+
+            if (type === 'COMPENSO') {
+                document.getElementById('preview-breakdown').textContent = `Día compensado · 0 hs pagas`;
+            } else if (type === 'VACACIONES') {
+                document.getElementById('preview-breakdown').textContent = `${formatNumber(m.vacationHours)} hs vacaciones pagas`;
+            } else if (type === 'FERIADO') {
+                document.getElementById('preview-breakdown').textContent = holidayWorked
+                    ? `${formatNumber(m.extra100Hours)} hs feriado al 100%`
+                    : `${formatNumber(m.holidayPaidHours)} hs feriado normal pago`;
+            } else {
+                document.getElementById('preview-breakdown').textContent = `${formatNumber(m.normalHours)} hs normales · ${formatNumber(m.extra50Hours)} hs extras`;
+            }
+
+            document.getElementById('preview-day-amount').textContent = formatCurrency(m.basePay);
+        };
+
+        window.handleSaveWorklog = async function(e) {
+            e.preventDefault();
+            const existingId = document.getElementById('log-id').value;
+            const date = document.getElementById('log-date').value;
+            const type = document.getElementById('log-type').value;
+            const holidayWorked = document.getElementById('log-holiday-worked').checked;
+            const startTime = (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? document.getElementById('log-start').value : '';
+            const endTime = (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? document.getElementById('log-end').value : '';
+            const manualNormal = document.getElementById('log-manual-normal').value;
+            const manualExtra = document.getElementById('log-manual-extra').value;
+            const notes = document.getElementById('log-notes').value.trim();
+
+            const logObj = {
+                id: existingId || 'log_' + date,
+                date,
+                type,
+                holidayWorked,
+                startTime,
+                endTime,
+                manualNormal: manualNormal === '' ? '' : Number(manualNormal),
+                manualExtra: manualExtra === '' ? '' : Number(manualExtra),
+                notes
+            };
+
+            await saveWorklogToStorage(logObj);
+            appState.selectedMonth = date.slice(0, 7);
+            resetLogForm();
+            showToast('Jornada guardada correctamente', 'success');
+        };
+
+        window.editWorklog = function(id) {
+            const log = appState.worklogs.find(x => x.id === id);
+            if (!log) return;
+
+            const m = calculateDayMetrics(log);
+            document.getElementById('log-id').value = log.id;
+            document.getElementById('log-date').value = log.date;
+            document.getElementById('log-type').value = (log.type || 'NORMAL').toUpperCase();
+            document.getElementById('log-holiday-worked').checked = !!log.holidayWorked;
+            document.getElementById('log-start').value = log.startTime || '11:30';
+            document.getElementById('log-end').value = log.endTime || '16:30';
+            document.getElementById('log-manual-normal').value = log.manualNormal !== undefined && log.manualNormal !== '' ? log.manualNormal : (m.normalHours + m.holidayPaidHours + m.vacationHours);
+            document.getElementById('log-manual-extra').value = log.manualExtra !== undefined && log.manualExtra !== '' ? log.manualExtra : (m.extra50Hours + m.extra100Hours);
+            document.getElementById('log-notes').value = log.notes || '';
+
+            document.getElementById('form-title').innerHTML = `<i data-lucide="edit-3" class="w-5 h-5 text-amber-600"></i><span>Editando ${formatDateShort(log.date)}</span>`;
+            document.getElementById('btn-submit-text').textContent = 'Actualizar Jornada';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+            const type = document.getElementById('log-type').value;
+            document.getElementById('holiday-worked-container').classList.toggle('hidden', type !== 'FERIADO');
+            updateFormPreview();
+            lucide.createIcons();
+            document.getElementById('worklog-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.resetLogForm = function() {
+            document.getElementById('log-id').value = '';
+            document.getElementById('log-date').value = formatDateISO(new Date());
+            document.getElementById('log-type').value = 'NORMAL';
+            document.getElementById('log-holiday-worked').checked = false;
+            document.getElementById('log-start').value = '11:30';
+            document.getElementById('log-end').value = '16:30';
+            document.getElementById('log-manual-normal').value = appState.settings.baseDailyHours || 5;
+            document.getElementById('log-manual-extra').value = 0;
+            document.getElementById('log-notes').value = '';
+
+            document.getElementById('form-title').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i><span>Registrar Jornada</span>`;
+            document.getElementById('btn-submit-text').textContent = 'Guardar Registro';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+            handleLogTypeChange();
+            lucide.createIcons();
+        };
+
+        window.confirmDeleteWorklog = function(id) {
+            openConfirmModal(
+                'Eliminar registro',
+                '¿Deseas eliminar esta jornada laboral? Esta acción recalculará los totales del mes.',
+                async () => {
+                    await deleteWorklogFromStorage(id);
+                    showToast('Registro eliminado', 'info');
+                }
+            );
+        };
+
+        // -------------------------------------------------------------------------
+        // 7. CONFIGURACIÓN Y NOTIFICACIONES LUNES A VIERNES
+        // -------------------------------------------------------------------------
+        function populateSettingsForm() {
+            const s = appState.settings;
+            document.getElementById('cfg-employee-name').value = s.employeeName || '';
+            document.getElementById('cfg-hourly-rate').value = s.hourlyRate;
+            document.getElementById('cfg-base-hours').value = s.baseDailyHours;
+            document.getElementById('cfg-overtime-50').value = s.overtime50Rate;
+            document.getElementById('cfg-overtime-100').value = s.overtime100Rate;
+            document.getElementById('cfg-seniority-years').value = s.seniorityYears;
+            document.getElementById('cfg-seniority-rate').value = s.seniorityPercentPerYear;
+            document.getElementById('cfg-monthly-viatico').value = s.monthlyViaticoFixed;
+            document.getElementById('cfg-monthly-norem').value = s.monthlyNoRemDefault || 0;
+            document.getElementById('cfg-arca-mode').value = s.arcaMode || 'auto';
+
+            document.getElementById('arca-lt12-ap').value = s.arcaRates.lt12.aportes;
+            document.getElementById('arca-lt12-co').value = s.arcaRates.lt12.contribuciones;
+            document.getElementById('arca-lt12-art').value = s.arcaRates.lt12.art;
+
+            document.getElementById('arca-12to16-ap').value = s.arcaRates['12to16'].aportes;
+            document.getElementById('arca-12to16-co').value = s.arcaRates['12to16'].contribuciones;
+            document.getElementById('arca-12to16-art').value = s.arcaRates['12to16'].art;
+
+            document.getElementById('arca-gte16-ap').value = s.arcaRates.gte16.aportes;
+            document.getElementById('arca-gte16-co').value = s.arcaRates.gte16.contribuciones;
+            document.getElementById('arca-gte16-art').value = s.arcaRates.gte16.art;
+
+            document.getElementById('cfg-notif-enabled').checked = !!s.notifEnabled;
+            document.getElementById('cfg-notif-time').value = s.notifTime || '16:35';
+            const activeDays = s.notifDays || [1, 2, 3, 4, 5];
+            document.querySelectorAll('.notif-day-cb').forEach(cb => {
+                cb.checked = activeDays.includes(Number(cb.value));
+            });
+
+            updateNotificationPermissionBadge();
+        }
+
+        window.handleSaveSettings = async function(e) {
+            e.preventDefault();
+            const notifDays = [];
+            document.querySelectorAll('.notif-day-cb:checked').forEach(cb => notifDays.push(Number(cb.value)));
+
+            const updated = {
+                employeeName: document.getElementById('cfg-employee-name').value.trim() || 'Albertina',
+                hourlyRate: Number(document.getElementById('cfg-hourly-rate').value) || 4337.53,
+                baseDailyHours: Number(document.getElementById('cfg-base-hours').value) || 5,
+                overtime50Rate: Number(document.getElementById('cfg-overtime-50').value) || 50,
+                overtime100Rate: Number(document.getElementById('cfg-overtime-100').value) || 100,
+                seniorityYears: Number(document.getElementById('cfg-seniority-years').value) || 0,
+                seniorityPercentPerYear: Number(document.getElementById('cfg-seniority-rate').value) || 1,
+                monthlyViaticoFixed: Number(document.getElementById('cfg-monthly-viatico').value) || 40000,
+                monthlyNoRemDefault: Number(document.getElementById('cfg-monthly-norem').value) || 0,
+                arcaMode: document.getElementById('cfg-arca-mode').value,
+                arcaRates: {
+                    lt12: {
+                        aportes: Number(document.getElementById('arca-lt12-ap').value) || 0,
+                        contribuciones: Number(document.getElementById('arca-lt12-co').value) || 0,
+                        art: Number(document.getElementById('arca-lt12-art').value) || 0
+                    },
+                    '12to16': {
+                        aportes: Number(document.getElementById('arca-12to16-ap').value) || 0,
+                        contribuciones: Number(document.getElementById('arca-12to16-co').value) || 0,
+                        art: Number(document.getElementById('arca-12to16-art').value) || 0
+                    },
+                    gte16: {
+                        aportes: Number(document.getElementById('arca-gte16-ap').value) || 0,
+                        contribuciones: Number(document.getElementById('arca-gte16-co').value) || 0,
+                        art: Number(document.getElementById('arca-gte16-art').value) || 0
+                    }
+                },
+                notifEnabled: document.getElementById('cfg-notif-enabled').checked,
+                notifTime: document.getElementById('cfg-notif-time').value || '16:35',
+                notifDays
+            };
+
+            await saveSettingsToStorage(updated);
+            showToast('Configuración guardada correctamente', 'success');
+        };
+
+        function updateNotificationPermissionBadge() {
+            const el = document.getElementById('notif-permission-status');
+            if (!('Notification' in window)) {
+                el.textContent = 'No soportado';
+                return;
+            }
+            const map = {
+                granted: 'Concedido ✓',
+                denied: 'Bloqueado',
+                default: 'Pendiente'
+            };
+            el.textContent = map[Notification.permission] || Notification.permission;
+        }
+
+        window.requestBrowserNotificationPermission = async function() {
+            if (!('Notification' in window)) {
+                showToast('Tu navegador no soporta notificaciones de escritorio', 'info');
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            updateNotificationPermissionBadge();
+            if (perm === 'granted') {
+                showToast('¡Notificaciones activadas!', 'success');
+            } else {
+                showToast('Permiso no concedido. Se usará el recordatorio visual en pantalla.', 'info');
+            }
+        };
+
+        window.triggerTestNotification = function() {
+            sendDailySystemNotification();
+            openQuickCheckinModal();
+        };
+
+        function sendDailySystemNotification() {
+            const title = 'Control Diario de Niñera';
+            const options = {
+                body: '¿Qué tipo de jornada fue hoy (Normal, Feriado, Vacaciones) y en qué horario trabajó? Toca para cargar las horas.',
+                tag: 'ninera-daily-checkin',
+                renotify: true,
+                data: { url: './?checkin=today' }
+            };
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                    navigator.serviceWorker.ready.then(reg => {
+                        reg.showNotification(title, options);
+                    }).catch(() => {
+                        const notif = new Notification(title, options);
+                        notif.onclick = () => {
+                            window.focus();
+                            openQuickCheckinModal();
+                        };
+                    });
+                } else {
+                    const notif = new Notification(title, options);
+                    notif.onclick = () => {
+                        window.focus();
+                        openQuickCheckinModal();
+                    };
+                }
+            }
+        }
+
+        function registerPwaAndNotificationWorker() {
+            try {
+                const manifestObj = {
+                    name: 'NiñeraPro - Registro de Horas',
+                    short_name: 'NiñeraPro',
+                    start_url: './?checkin=today',
+                    display: 'standalone',
+                    background_color: '#f8fafc',
+                    theme_color: '#0d9488',
+                    icons: [
+                        {
+                            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230d9488'/%3E%3Ccircle cx='50' cy='45' r='20' fill='white'/%3E%3Cpath d='M25 82c0-14 11-24 25-24s25 10 25 24' fill='white'/%3E%3C/svg%3E",
+                            sizes: '192x192',
+                            type: 'image/svg+xml'
+                        }
+                    ]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const linkEl = document.getElementById('pwa-manifest-link');
+                if (linkEl) linkEl.href = manifestUrl;
+
+                if ('serviceWorker' in navigator && window.isSecureContext) {
+                    const swCode = `
+                        self.addEventListener('notificationclick', function(event) {
+                            event.notification.close();
+                            const targetUrl = (event.notification.data && event.notification.data.url) || './?checkin=today';
+                            event.waitUntil(
+                                clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+                                    for (let i = 0; i < clientList.length; i++) {
+                                        const client = clientList[i];
+                                        if ('focus' in client) {
+                                            client.postMessage({ type: 'OPEN_DAILY_CHECKIN' });
+                                            return client.focus();
+                                        }
+                                    }
+                                    if (clients.openWindow) {
+                                        return clients.openWindow(targetUrl);
+                                    }
+                                })
+                            );
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+
+                    navigator.serviceWorker.addEventListener('message', (event) => {
+                        if (event.data && event.data.type === 'OPEN_DAILY_CHECKIN') {
+                            openQuickCheckinModal();
+                        }
+                    });
+                }
+            } catch (err) {
+                console.warn('PWA setup fallback:', err);
+            }
+        }
+
+        function handleDirectCheckinParam() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('checkin') === 'today') {
+                switchTab('registro');
+                setTimeout(() => {
+                    openQuickCheckinModal();
+                }, 250);
+            }
+        }
+
+        function checkTodayReminderStatus() {
+            const now = new Date();
+            const dow = now.getDay();
+            const todayISO = formatDateISO(now);
+            const activeDays = appState.settings.notifDays || [1, 2, 3, 4, 5];
+
+            const alreadyLoggedToday = appState.worklogs.some(l => l.date === todayISO);
+            const banner = document.getElementById('daily-reminder-banner');
+
+            if (appState.settings.notifEnabled && activeDays.includes(dow) && !alreadyLoggedToday) {
+                banner.classList.remove('hidden');
+                document.getElementById('banner-title').textContent = `Jornada de hoy (${formatDateShort(todayISO)}) pendiente de carga`;
+                document.getElementById('banner-subtitle').textContent = `Recordatorio configurado a las ${appState.settings.notifTime} hs · Carga el tipo de hora y horario.`;
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        window.dismissBanner = function() {
+            document.getElementById('daily-reminder-banner').classList.add('hidden');
+        };
+
+        setInterval(() => {
+            if (!appState.settings.notifEnabled) return;
+            const now = new Date();
+            const dow = now.getDay();
+            const activeDays = appState.settings.notifDays || [1, 2, 3, 4, 5];
+            if (!activeDays.includes(dow)) return;
+
+            const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const todayISO = formatDateISO(now);
+            const alreadyLogged = appState.worklogs.some(l => l.date === todayISO);
+
+            if (currentHHMM === appState.settings.notifTime && !alreadyLogged && appState.lastNotifiedDate !== todayISO) {
+                appState.lastNotifiedDate = todayISO;
+                sendDailySystemNotification();
+                openQuickCheckinModal();
+            }
+        }, 30000);
+
+        // -------------------------------------------------------------------------
+        // 8. MODAL RÁPIDO DE CHECK-IN DIARIO
+        // -------------------------------------------------------------------------
+        window.openQuickCheckinModal = function() {
+            const todayISO = formatDateISO(new Date());
+            const existing = appState.worklogs.find(l => l.date === todayISO);
+            document.getElementById('modal-checkin-date-label').textContent = `Fecha: ${formatDateShort(todayISO)} (${getDayName(todayISO)})`;
+
+            if (existing) {
+                const radio = document.querySelector(`input[name="quick-type"][value="${(existing.type || 'NORMAL').toUpperCase()}"]`);
+                if (radio) radio.checked = true;
+                document.getElementById('quick-holiday-worked').checked = !!existing.holidayWorked;
+                document.getElementById('quick-start').value = existing.startTime || '11:30';
+                document.getElementById('quick-end').value = existing.endTime || '16:30';
+                document.getElementById('quick-notes').value = existing.notes || '';
+            } else {
+                document.querySelector('input[name="quick-type"][value="NORMAL"]').checked = true;
+                document.getElementById('quick-holiday-worked').checked = false;
+                document.getElementById('quick-start').value = '11:30';
+                document.getElementById('quick-end').value = '16:30';
+                document.getElementById('quick-notes').value = '';
+            }
+
+            toggleQuickModalFields();
+            document.getElementById('checkin-modal').classList.remove('hidden');
+        };
+
+        window.closeQuickCheckinModal = function() {
+            document.getElementById('checkin-modal').classList.add('hidden');
+        };
+
+        window.toggleQuickModalFields = function() {
+            const selectedType = document.querySelector('input[name="quick-type"]:checked')?.value || 'NORMAL';
+            const holidayBox = document.getElementById('quick-holiday-box');
+            const timeBox = document.getElementById('quick-time-box');
+
+            if (selectedType === 'FERIADO') {
+                holidayBox.classList.remove('hidden');
+                const worked = document.getElementById('quick-holiday-worked').checked;
+                timeBox.classList.toggle('opacity-40', !worked);
+            } else if (selectedType === 'VACACIONES' || selectedType === 'COMPENSO') {
+                holidayBox.classList.add('hidden');
+                timeBox.classList.add('opacity-40');
+            } else {
+                holidayBox.classList.add('hidden');
+                timeBox.classList.remove('opacity-40');
+            }
+        };
+
+        window.handleQuickCheckinSubmit = async function(e) {
+            e.preventDefault();
+            const todayISO = formatDateISO(new Date());
+            const type = document.querySelector('input[name="quick-type"]:checked')?.value || 'NORMAL';
+            const holidayWorked = document.getElementById('quick-holiday-worked').checked;
+            const startTime = (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? document.getElementById('quick-start').value : '';
+            const endTime = (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? document.getElementById('quick-end').value : '';
+            const notes = document.getElementById('quick-notes').value.trim();
+
+            await saveWorklogToStorage({
+                id: 'log_' + todayISO,
+                date: todayISO,
+                type,
+                holidayWorked,
+                startTime,
+                endTime,
+                notes
+            });
+
+            closeQuickCheckinModal();
+            showToast('¡Jornada de hoy registrada con éxito!', 'success');
+        };
+
+        // -------------------------------------------------------------------------
+        // 8B. IMPORTACIÓN DESDE ARCHIVO (XLSX / CSV / TSV / GOOGLE SHEETS)
+        // -------------------------------------------------------------------------
+        window.openImportModal = function() {
+            pendingImportData = { logs: [], monthParams: {} };
+            document.getElementById('import-file-input').value = '';
+            document.getElementById('import-paste-area').value = '';
+            document.getElementById('import-preview-section').classList.add('hidden');
+            document.getElementById('btn-confirm-import').disabled = true;
+            document.getElementById('import-modal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeImportModal = function() {
+            document.getElementById('import-modal').classList.add('hidden');
+        };
+
+        function normalizeDateFromSheet(val) {
+            if (!val) return null;
+            if (typeof val === 'number' && val > 30000) {
+                const utcDays = Math.floor(val - 25569);
+                const d = new Date(utcDays * 86400 * 1000);
+                return formatDateISO(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+            }
+            const str = String(val).trim();
+            const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+            const ymd = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+            if (ymd) return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+            return null;
+        }
+
+        function normalizeMonthKeyFromSheet(val) {
+            if (!val) return null;
+            const str = String(val).trim();
+            const my = str.match(/^(\d{1,2})[\/\-](\d{4})$/);
+            if (my) return `${my[2]}-${my[1].padStart(2, '0')}`;
+            const ym = str.match(/^(\d{4})[\/\-](\d{1,2})$/);
+            if (ym) return `${ym[1]}-${ym[2].padStart(2, '0')}`;
+            return null;
+        }
+
+        function normalizeTimeFromSheet(val) {
+            if (val === null || val === undefined || val === '') return '';
+            if (typeof val === 'number' && val >= 0 && val < 1) {
+                const totalMins = Math.round(val * 24 * 60);
+                const h = Math.floor(totalMins / 60);
+                const m = totalMins % 60;
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+            }
+            const str = String(val).trim();
+            const match = str.match(/^(\d{1,2}):(\d{2})/);
+            if (match) return `${match[1].padStart(2, '0')}:${match[2]}`;
+            return '';
+        }
+
+        function parseNumberAR(val) {
+            if (typeof val === 'number') return val;
+            if (!val) return 0;
+            let s = String(val).replace(/\$/g, '').trim();
+            if (s.includes(',') && s.includes('.')) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else if (s.includes(',')) {
+                s = s.replace(',', '.');
+            }
+            return parseFloat(s) || 0;
+        }
+
+        function processImportedRowsMatrix(rows) {
+            const detectedLogs = [];
+            const detectedMonths = {};
+
+            for (const row of rows) {
+                if (!row || row.length < 2) continue;
+
+                const mKey = normalizeMonthKeyFromSheet(row[0]);
+                if (mKey && row.length >= 4 && !normalizeDateFromSheet(row[1])) {
+                    const valorHora = parseNumberAR(row[3]);
+                    const noRem = row.length >= 7 ? parseNumberAR(row[6]) : 0;
+                    const viaticos = row.length >= 9 ? parseNumberAR(row[8]) : 40000;
+                    if (valorHora > 0) {
+                        detectedMonths[mKey] = {
+                            hourlyRate: valorHora,
+                            noRemunerativo: noRem,
+                            monthlyViatico: viaticos > 0 ? viaticos : 40000
+                        };
+                    }
+                    continue;
+                }
+
+                let offset = 0;
+                let dateISO = normalizeDateFromSheet(row[1]);
+                if (dateISO) {
+                    offset = 1;
+                } else {
+                    dateISO = normalizeDateFromSheet(row[0]);
+                    offset = 0;
+                }
+
+                if (!dateISO) continue;
+
+                const rawType = String(row[offset + 1] || 'NORMAL').trim().toUpperCase();
+                let type = 'NORMAL';
+                if (rawType.includes('FERIADO')) type = 'FERIADO';
+                else if (rawType.includes('VACAC')) type = 'VACACIONES';
+                else if (rawType.includes('COMPENSO')) type = 'COMPENSO';
+
+                const startTime = normalizeTimeFromSheet(row[offset + 2]);
+                const endTime = normalizeTimeFromSheet(row[offset + 3]);
+                const normVal = row[offset + 5] !== undefined && row[offset + 5] !== '' ? parseNumberAR(row[offset + 5]) : '';
+                const extVal = row[offset + 6] !== undefined && row[offset + 6] !== '' ? parseNumberAR(row[offset + 6]) : '';
+                const comments = row[offset + 7] !== undefined ? String(row[offset + 7]).trim() : '';
+
+                const holidayWorked = (type === 'FERIADO' && startTime !== '' && endTime !== '');
+
+                detectedLogs.push({
+                    id: 'log_' + dateISO,
+                    date: dateISO,
+                    type,
+                    holidayWorked,
+                    startTime,
+                    endTime,
+                    manualNormal: normVal,
+                    manualExtra: extVal,
+                    notes: comments
+                });
+            }
+
+            pendingImportData = { logs: detectedLogs, monthParams: detectedMonths };
+            renderImportPreview();
+        }
+
+        function renderImportPreview() {
+            const { logs, monthParams } = pendingImportData;
+            const previewSection = document.getElementById('import-preview-section');
+            const tbody = document.getElementById('import-preview-tbody');
+            const confirmBtn = document.getElementById('btn-confirm-import');
+
+            const monthKeys = Object.keys(monthParams);
+            if (logs.length === 0 && monthKeys.length === 0) {
+                showToast('No se detectaron filas válidas en el archivo', 'info');
+                return;
+            }
+
+            let newCount = 0;
+            let updateCount = 0;
+
+            tbody.innerHTML = logs.map(l => {
+                const exists = appState.worklogs.some(x => x.date === l.date);
+                if (exists) updateCount++; else newCount++;
+                const m = calculateDayMetrics(l);
+                const norm = l.manualNormal !== '' ? l.manualNormal : (m.normalHours + m.holidayPaidHours + m.vacationHours);
+                const ext = l.manualExtra !== '' ? l.manualExtra : (m.extra50Hours + m.extra100Hours);
+
+                return `
+                    <tr>
+                        <td class="py-1.5 px-3">
+                            ${exists
+                                ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Actualizar</span>'
+                                : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">Nuevo</span>'}
+                        </td>
+                        <td class="py-1.5 px-3 font-medium">${formatDateShort(l.date)}</td>
+                        <td class="py-1.5 px-3 font-semibold">${l.type}</td>
+                        <td class="py-1.5 px-3 text-slate-600">${l.startTime && l.endTime ? `${l.startTime} - ${l.endTime}` : '—'}</td>
+                        <td class="py-1.5 px-3 text-right">${formatNumber(norm)}</td>
+                        <td class="py-1.5 px-3 text-right">${formatNumber(ext)}</td>
+                        <td class="py-1.5 px-3 text-slate-500 truncate max-w-[140px]">${l.notes || ''}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('import-new-badge').textContent = `${newCount} nuevos`;
+            document.getElementById('import-update-badge').textContent = `${updateCount} a actualizar`;
+
+            const mBadge = document.getElementById('import-months-badge');
+            if (monthKeys.length > 0) {
+                mBadge.textContent = `${monthKeys.length} meses con tarifas/viáticos`;
+                mBadge.classList.remove('hidden');
+            } else {
+                mBadge.classList.add('hidden');
+            }
+
+            previewSection.classList.remove('hidden');
+            confirmBtn.disabled = false;
+        }
+
+        window.handleImportFileUpload = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    let combinedRows = [];
+
+                    workbook.SheetNames.forEach(sheetName => {
+                        const sheet = workbook.Sheets[sheetName];
+                        const jsonRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                        combinedRows = combinedRows.concat(jsonRows);
+                    });
+
+                    processImportedRowsMatrix(combinedRows);
+                } catch (err) {
+                    console.error(err);
+                    showToast('Error al leer el archivo. Verifica que sea .xlsx o .csv válido.', 'info');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        window.parsePastedText = function() {
+            const raw = document.getElementById('import-paste-area').value.trim();
+            if (!raw) {
+                showToast('Pega primero las filas copiadas desde Google Sheets', 'info');
+                return;
+            }
+            const lines = raw.split(/\r?\n/);
+            const matrix = lines.map(line => line.includes('\t') ? line.split('\t') : line.split(';'));
+            processImportedRowsMatrix(matrix);
+        };
+
+        window.confirmAndSaveImport = async function() {
+            const { logs, monthParams } = pendingImportData;
+            for (const log of logs) {
+                await saveWorklogToStorage(log);
+            }
+            for (const [mKey, params] of Object.entries(monthParams)) {
+                await savePayrollToStorage(mKey, params);
+            }
+            if (logs.length > 0) {
+                appState.selectedMonth = logs[logs.length - 1].date.slice(0, 7);
+            }
+            closeImportModal();
+            refreshAllViews();
+            showToast(`¡Importación completada! (${logs.length} jornadas guardadas)`, 'success');
+        };
+
+        // -------------------------------------------------------------------------
+        // 9. LIQUIDACIÓN, EXPORTACIÓN CSV E IMPRESIÓN
+        // -------------------------------------------------------------------------
+        window.savePayrollSnapshot = async function() {
+            const p = calculateMonthlyPayroll(appState.selectedMonth);
+            const hourlyRate = Number(document.getElementById('month-param-hourly-rate').value) || p.rate;
+            const monthlyViatico = Number(document.getElementById('month-param-viatico').value) || 0;
+            const noRemunerativo = Number(document.getElementById('month-param-norem').value) || 0;
+
+            await savePayrollToStorage(appState.selectedMonth, {
+                savedAt: new Date().toISOString(),
+                hourlyRate,
+                monthlyViatico,
+                noRemunerativo,
+                totalGross: p.totalGross,
+                arcaTotal: p.arcaTotal,
+                scaleLabel: p.scaleLabel
+            });
+            showToast('Parámetros y liquidación del mes guardados', 'success');
+        };
+
+        window.printSection = function(elementId) {
+            const source = document.getElementById(elementId);
+            const printArea = document.getElementById('printable-area');
+            printArea.innerHTML = source.innerHTML;
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        };
+
+        window.printCurrentReport = function() {
+            const targetId = appState.activeReportSubtab === 'horas' ? 'report-panel-horas' : 'report-panel-contribuciones';
+            printSection(targetId);
+        };
+
+        window.exportCurrentReportCSV = function() {
+            const p = calculateMonthlyPayroll(appState.selectedMonth);
+            let csvContent = '';
+            let filename = '';
+
+            if (appState.activeReportSubtab === 'horas') {
+                filename = `Horas_${appState.selectedMonth}.csv`;
+                const headers = ['Mes', 'Fecha', 'Tipo Jornada', 'Hora Ingreso', 'Hora Egreso', 'Horas Total', 'Normales', 'Extras', 'Vacaciones', 'Comentarios'];
+                const rows = p.logs.map(log => {
+                    const m = calculateDayMetrics(log);
+                    const norm = m.normalHours + m.holidayPaidHours;
+                    const ext = m.extra50Hours + m.extra100Hours;
+                    const [y, mo] = log.date.split('-');
+                    return [
+                        `${mo}/${y}`,
+                        formatDateShort(log.date),
+                        log.type,
+                        log.startTime || '',
+                        log.endTime || '',
+                        m.totalHours.toFixed(2).replace('.', ','),
+                        norm.toFixed(2).replace('.', ','),
+                        ext.toFixed(2).replace('.', ','),
+                        m.vacationHours.toFixed(2).replace('.', ','),
+                        log.notes || ''
+                    ].join(';');
+                });
+                csvContent = [headers.join(';'), ...rows].join('\n');
+            } else {
+                filename = `Contribuciones_ARCA_${appState.selectedMonth}.csv`;
+                const headers = ['Periodo', 'Horas Totales Mes', 'Promedio Semanal', 'Escala ARCA', 'Aportes Obra Social ($)', 'Contribuciones Jubilacion ($)', 'Cuota ART ($)', 'Total Cargas Sociales ($)', 'Viatico Mensual ($)', 'No Remunerativo ($)', 'Sueldo Bruto ($)'];
+                const row = [
+                    p.monthStr,
+                    p.totalWorkedAndPaidHours.toFixed(2).replace('.', ','),
+                    p.weeklyAvgHours.toFixed(2).replace('.', ','),
+                    p.scaleLabel,
+                    p.arcaAportes.toFixed(2).replace('.', ','),
+                    p.arcaContribuciones.toFixed(2).replace('.', ','),
+                    p.arcaArt.toFixed(2).replace('.', ','),
+                    p.arcaTotal.toFixed(2).replace('.', ','),
+                    p.monthlyViatico.toFixed(2).replace('.', ','),
+                    p.noRemunerativo.toFixed(2).replace('.', ','),
+                    p.totalGross.toFixed(2).replace('.', ',')
+                ].join(';');
+                csvContent = [headers.join(';'), row].join('\n');
+            }
+
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`Archivo ${filename} descargado`, 'success');
+        };
+
+        window.openConfirmClearModal = function() {
+            openConfirmModal(
+                'Limpiar todos los registros',
+                '¿Estás seguro de eliminar todas las jornadas cargadas? Esta acción no se puede deshacer.',
+                async () => {
+                    const allIds = appState.worklogs.map(l => l.id);
+                    for (const id of allIds) {
+                        await deleteWorklogFromStorage(id);
+                    }
+                    showToast('Todos los registros fueron eliminados', 'info');
+                }
+            );
+        };
+
+        // -------------------------------------------------------------------------
+        // 10. UTILIDADES DE FORMATO Y MODALES
+        // -------------------------------------------------------------------------
+        function getCurrentMonthString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatDateISO(dateObj) {
+            return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatDateShort(isoStr) {
+            if (!isoStr) return '';
+            const [y, m, d] = isoStr.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function getDayName(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            const date = new Date(y, m - 1, d);
+            return date.toLocaleDateString('es-AR', { weekday: 'long' });
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('es-AR', {
+                style: 'currency',
+                currency: 'ARS',
+                maximumFractionDigits: 0
+            }).format(val || 0);
+        }
+
+        function formatCurrencyExact(val) {
+            return new Intl.NumberFormat('es-AR', {
+                style: 'currency',
+                currency: 'ARS',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(val || 0);
+        }
+
+        function formatNumber(val) {
+            return Number(val || 0).toLocaleString('es-AR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-slate-800 text-white border-brand-500'
+                : 'bg-slate-700 text-white border-slate-500';
+
+            toast.className = `${colors} border-l-4 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 pointer-events-auto transition-all duration-300`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').textContent = message;
+            const btn = document.getElementById('confirm-modal-btn');
+            btn.onclick = async () => {
+                closeConfirmModal();
+                await onConfirm();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        window.closeConfirmModal = function() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        };
+
+        // -------------------------------------------------------------------------
+        // 11. ARRANQUE INICIAL
+        // -------------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            document.getElementById('log-date').value = formatDateISO(new Date());
+            registerPwaAndNotificationWorker();
+            populateSettingsForm();
+            updateFormPreview();
+            initPersistence();
+            handleDirectCheckinParam();
+        });
+    </script>
+</body>
+</html>
