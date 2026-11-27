@@ -1387,7 +1387,7 @@
                     await signInWithEmailAndPassword(auth, prevUser.email, prevPwd);
                 }
                 const userDocId = email.replace(/[^a-zA-Z0-9]/g, '_');
-                await setDoc(doc(db, 'artifacts', appId, 'users', appState.userId, 'directory_users', userDocId), {
+                await setDoc(doc(db, 'artifacts', appId, 'shared', 'workspace', 'directory_users', userDocId), {
                     email,
                     role,
                     createdAt: new Date().toISOString()
@@ -1403,7 +1403,7 @@
         window.deleteCloudUserRecord = async function(docId) {
             if (!appState.useFirestore || !db || !appState.userId) return;
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'users', appState.userId, 'directory_users', docId));
+                await deleteDoc(doc(db, 'artifacts', appId, 'shared', 'workspace', 'directory_users', docId));
                 showToast('Registro de usuario eliminado de la base de datos', 'info');
             } catch (_) {
                 showToast('No se pudo eliminar el registro de usuario', 'info');
@@ -1488,7 +1488,7 @@
         async function setupFirestoreListeners(uid) {
             if (!db || !uid) return;
 
-            const settingsRef = doc(db, 'artifacts', appId, 'users', uid, 'settings', 'config');
+            const settingsRef = doc(db, 'artifacts', appId, 'shared', 'workspace', 'settings', 'config');
             onSnapshot(settingsRef, (snap) => {
                 if (snap.exists()) {
                     appState.settings = { ...DEFAULT_SETTINGS, ...snap.data() };
@@ -1500,7 +1500,7 @@
                 }
             }, (error) => console.error('Error settings:', error));
 
-            const logsCol = collection(db, 'artifacts', appId, 'users', uid, 'worklogs');
+            const logsCol = collection(db, 'artifacts', appId, 'shared', 'workspace', 'worklogs');
             onSnapshot(logsCol, (snapshot) => {
                 const items = [];
                 snapshot.forEach(docSnap => items.push({ id: docSnap.id, ...docSnap.data() }));
@@ -1510,7 +1510,7 @@
                 checkTodayReminderStatus();
             }, (error) => console.error('Error worklogs:', error));
 
-            const payrollsCol = collection(db, 'artifacts', appId, 'users', uid, 'payrolls');
+            const payrollsCol = collection(db, 'artifacts', appId, 'shared', 'workspace', 'payrolls');
             onSnapshot(payrollsCol, (snapshot) => {
                 const map = {};
                 snapshot.forEach(d => {
@@ -1528,7 +1528,7 @@
                 refreshAllViews();
             }, (error) => console.error('Error payrolls:', error));
 
-            const usersCol = collection(db, 'artifacts', appId, 'users', uid, 'directory_users');
+            const usersCol = collection(db, 'artifacts', appId, 'shared', 'workspace', 'directory_users');
             onSnapshot(usersCol, (snapshot) => {
                 const list = [];
                 snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
@@ -1542,8 +1542,12 @@
                 showToast('Inicia sesión en la base de datos para guardar registros', 'info');
                 return;
             }
-            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'worklogs', logObj.id);
-            await setDoc(ref, logObj);
+            const ref = doc(db, 'artifacts', appId, 'shared', 'workspace', 'worklogs', logObj.id);
+            await setDoc(ref, {
+                ...logObj,
+                updatedBy: appState.currentUser?.email || '',
+                updatedAt: new Date().toISOString()
+            });
         }
 
         async function deleteWorklogFromStorage(logId) {
@@ -1551,7 +1555,7 @@
                 showToast('Inicia sesión en la base de datos para eliminar registros', 'info');
                 return;
             }
-            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'worklogs', logId);
+            const ref = doc(db, 'artifacts', appId, 'shared', 'workspace', 'worklogs', logId);
             await deleteDoc(ref);
         }
 
@@ -1561,7 +1565,7 @@
                 refreshAllViews();
                 return;
             }
-            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'settings', 'config');
+            const ref = doc(db, 'artifacts', appId, 'shared', 'workspace', 'settings', 'config');
             await setDoc(ref, newSettings);
         }
 
@@ -1578,7 +1582,7 @@
                 refreshAllViews();
                 return;
             }
-            const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'payrolls', monthKey);
+            const ref = doc(db, 'artifacts', appId, 'shared', 'workspace', 'payrolls', monthKey);
             await setDoc(ref, appState.payrolls[monthKey], { merge: true });
         }
 
