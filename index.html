@@ -20,8 +20,6 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- SheetJS para lectura de archivos Excel (.xlsx / .xls / .csv) -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-    <!-- SHA-256 para hash de contraseñas en modo local -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -111,8 +109,8 @@
 
             <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
                 <p class="font-semibold text-slate-700">Modo Web + Base de Datos Cloud Firestore:</p>
-                <p>Los registros, liquidaciones y configuraciones se guardan en tu base de datos en la nube, accesibles desde cualquier dispositivo.</p>
-                <p>Si aún no vinculaste tu proyecto Firebase, haz clic en <strong>Configurar BD</strong> arriba.</p>
+                <p>Los registros, liquidaciones y configuraciones se guardan en tu base de datos compartida en la nube.</p>
+                <p>Si necesitás cambiar el proyecto Firebase, hacé clic en <strong>Configurar BD</strong> arriba.</p>
             </div>
         </div>
     </div>
@@ -140,7 +138,7 @@
             <div class="space-y-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
                 <p class="font-semibold text-slate-800">Pasos rápidos en Firebase:</p>
                 <p>1. Crea un proyecto en <strong>console.firebase.google.com</strong>.</p>
-                <p>2. Activa <strong>Authentication → Email/Password</strong> y crea tu usuario en <strong>Users</strong>.</p>
+                <p>2. Activa <strong>Authentication → Método de acceso → Correo electrónico/contraseña</strong> y crea tu usuario en <strong>Usuarios</strong>.</p>
                 <p>3. Crea una base de datos en <strong>Firestore Database</strong> y pega aquí la configuración de tu Web App.</p>
             </div>
 
@@ -425,6 +423,85 @@
                             </thead>
                             <tbody id="logs-table-body" class="divide-y divide-slate-100"></tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 2: LIQUIDACIÓN DE SUELDO MENSUAL                                -->
+        <!-- ===================================================================== -->
+        <section id="view-liquidacion" class="hidden space-y-6">
+            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 no-print">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Parámetros del Mes Seleccionado</h2>
+                        <p class="text-xs text-slate-500">Ajusta el valor hora, viático o suma no remunerativa específica de este mes.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="month" id="payroll-month-picker" onchange="handleMonthChange(this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800">
+                        <button type="button" onclick="saveCurrentMonthParams()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition">
+                            Guardar Mes
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora del Mes ($)</label>
+                        <input type="number" id="month-param-hourly-rate" step="0.01" min="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Viático Mensual ($)</label>
+                        <input type="number" id="month-param-viatico" step="100" min="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Suma No Remunerativa ($)</label>
+                        <input type="number" id="month-param-norem" step="100" min="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recibo de Liquidación Imprimible -->
+            <div id="payroll-receipt-card" class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-brand-600">Recibo de Haberes · Casas Particulares (Ley 26.844)</p>
+                        <h3 class="text-2xl font-bold text-slate-800 capitalize mt-0.5" id="receipt-period-title">Noviembre 2026</h3>
+                        <p class="text-xs text-slate-500 mt-1" id="receipt-employee-subtitle">Trabajadora: Albertina · Valor Hora: $4.337,53</p>
+                    </div>
+                    <button type="button" onclick="printSection('payroll-receipt-card')" class="no-print self-start sm:self-center bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm px-4 py-2 rounded-xl transition flex items-center gap-2">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Imprimir Recibo</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-y border-slate-200 text-xs uppercase tracking-wider text-slate-500 font-bold">
+                                <th class="py-3 px-4">Concepto</th>
+                                <th class="py-3 px-4 text-right">Cantidad / Base</th>
+                                <th class="py-3 px-4 text-right">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody id="receipt-concepts-tbody" class="divide-y divide-slate-100"></tbody>
+                        <tfoot>
+                            <tr class="bg-brand-600 text-white font-bold">
+                                <td colspan="2" class="py-3.5 px-4 text-base">TOTAL NETO / BRUTO A COBRAR</td>
+                                <td class="py-3.5 px-4 text-right text-lg" id="receipt-total-gross">$0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+                    <div>
+                        <span class="font-bold text-slate-800">Cargas Sociales Empleador (ARCA F.102/RT):</span>
+                        <span id="receipt-arca-scale" class="ml-1">16 horas o más semanales</span>
+                    </div>
+                    <div class="font-bold text-slate-800 text-sm">
+                        Total VEP: <span id="receipt-arca-total">$0</span>
                     </div>
                 </div>
             </div>
@@ -1282,7 +1359,7 @@
         };
 
         // -------------------------------------------------------------------------
-        // 2. INICIALIZACIÓN DE PERSISTENCIA EXCLUSIVA EN BASE DE DATOS (FIRESTORE)
+        // 2. INICIALIZACIÓN DE PERSISTENCIA EN BASE DE DATOS (FIRESTORE)
         // -------------------------------------------------------------------------
         function updateLoginVisibility() {
             const loginScreen = document.getElementById('login-screen');
@@ -1862,7 +1939,184 @@
             renderContributionsReport();
             updateFormPreview();
         }
-// ... existing code ... -->
+
+        function renderCalendar(monthStr, logs) {
+            const [year, month] = monthStr.split('-').map(Number);
+            const monthDate = new Date(year, month - 1, 1);
+            const titleEl = document.getElementById('calendar-month-title');
+            if (titleEl) {
+                titleEl.textContent = monthDate.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            }
+
+            const grid = document.getElementById('calendar-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            const logsMap = {};
+            logs.forEach(l => { logsMap[l.date] = l; });
+
+            const firstWeekdayJs = monthDate.getDay(); // 0=Dom, 1=Lun ... 6=Sáb
+            const leadingEmptyCells = (firstWeekdayJs + 6) % 7; // Lunes = 0 ... Domingo = 6
+            const daysInMonth = new Date(year, month, 0).getDate();
+            const todayStr = getTodayDateString();
+
+            for (let i = 0; i < leadingEmptyCells; i++) {
+                const empty = document.createElement('div');
+                empty.className = 'h-16 sm:h-20 rounded-xl bg-slate-50/60 border border-dashed border-slate-100';
+                grid.appendChild(empty);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${monthStr}-${String(day).padStart(2, '0')}`;
+                const log = logsMap[dateStr];
+                const isToday = dateStr === todayStr;
+
+                let cellStyle = 'bg-white border-slate-200 hover:border-brand-400';
+                let badgeHtml = '';
+
+                if (log) {
+                    const m = calculateDayMetrics(log);
+                    const t = (log.type || 'NORMAL').toUpperCase();
+                    if (t === 'FERIADO') {
+                        cellStyle = 'bg-purple-50 border-purple-200 text-purple-950';
+                        badgeHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-200 text-purple-900">FER ${formatNumber(m.totalHours)}h</span>`;
+                    } else if (t === 'VACACIONES') {
+                        cellStyle = 'bg-sky-50 border-sky-200 text-sky-950';
+                        badgeHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-200 text-sky-900">VAC ${formatNumber(m.totalHours)}h</span>`;
+                    } else if (t === 'COMPENSO') {
+                        cellStyle = 'bg-slate-100 border-slate-300 text-slate-700';
+                        badgeHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">COMP</span>`;
+                    } else if (m.extra50Hours > 0) {
+                        cellStyle = 'bg-amber-50 border-amber-200 text-amber-950';
+                        badgeHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">${formatNumber(m.normalHours)}+${formatNumber(m.extra50Hours)}h</span>`;
+                    } else {
+                        cellStyle = 'bg-emerald-50 border-emerald-200 text-emerald-950';
+                        badgeHtml = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900">${formatNumber(m.totalHours)} hs</span>`;
+                    }
+                }
+
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.onclick = () => selectDateFromCalendar(dateStr, log);
+                cell.className = `h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${cellStyle} ${isToday ? 'ring-2 ring-brand-500' : ''}`;
+                cell.innerHTML = `
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-xs font-bold ${isToday ? 'text-brand-700' : ''}">${day}</span>
+                        ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>' : ''}
+                    </div>
+                    <div class="w-full truncate">${badgeHtml}</div>
+                `;
+                grid.appendChild(cell);
+            }
+        }
+
+        function renderLogsTable(logs) {
+            const tbody = document.getElementById('logs-table-body');
+            const countBadge = document.getElementById('logs-count-badge');
+            if (!tbody) return;
+            if (countBadge) countBadge.textContent = `${logs.length} registro${logs.length === 1 ? '' : 's'}`;
+
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay jornadas cargadas en este mes.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = logs.map(log => {
+                const m = calculateDayMetrics(log);
+                const t = (log.type || 'NORMAL').toUpperCase();
+                let badgeClass = 'bg-emerald-100 text-emerald-800';
+                if (t === 'FERIADO') badgeClass = 'bg-purple-100 text-purple-800';
+                else if (t === 'VACACIONES') badgeClass = 'bg-sky-100 text-sky-800';
+                else if (t === 'COMPENSO') badgeClass = 'bg-slate-200 text-slate-700';
+
+                const schedule = (log.startTime && log.endTime) ? `${log.startTime} - ${log.endTime}` : '—';
+                const hoursText = m.extra50Hours > 0
+                    ? `${formatNumber(m.normalHours)}h + <span class="text-amber-600 font-bold">${formatNumber(m.extra50Hours)}h ext</span>`
+                    : `${formatNumber(m.totalHours)} hs`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-semibold text-slate-800">${formatDateShort(log.date)}</td>
+                        <td class="py-3 px-3"><span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${badgeClass}">${t}</span></td>
+                        <td class="py-3 px-3 text-slate-600 text-xs">${schedule}</td>
+                        <td class="py-3 px-3 text-right text-slate-700">${hoursText}</td>
+                        <td class="py-3 px-3 text-right font-bold text-slate-800">${formatCurrency(m.basePay)}</td>
+                        <td class="py-3 px-4 text-center">
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="editWorklog('${log.id}')" class="p-1.5 text-slate-500 hover:text-brand-600 rounded-lg hover:bg-brand-50" title="Editar">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" onclick="confirmDeleteWorklog('${log.id}')" class="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50" title="Eliminar">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderPayrollView(p) {
+            const [year, month] = p.monthStr.split('-').map(Number);
+            const periodLabel = new Date(year, month - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            const titleEl = document.getElementById('receipt-period-title');
+            if (titleEl) titleEl.textContent = periodLabel.charAt(0).toUpperCase() + periodLabel.slice(1);
+
+            const subEl = document.getElementById('receipt-employee-subtitle');
+            if (subEl) subEl.textContent = `Trabajadora: ${appState.settings.employeeName || 'Albertina'} · Valor Hora: ${formatCurrency(p.rate)}`;
+
+            const tbody = document.getElementById('receipt-concepts-tbody');
+            if (!tbody) return;
+
+            const rows = [
+                {
+                    label: 'Horas Normales y Feriados Pagos',
+                    qty: `${formatNumber(p.totalNormalAndHolidayBaseHours)} hs × ${formatCurrency(p.rate)}`,
+                    amount: p.amountNormal
+                },
+                {
+                    label: `Horas Extras al ${appState.settings.overtime50Rate}%`,
+                    qty: `${formatNumber(p.sumExtra50Hours)} hs × ${formatCurrency(p.rate * p.mult50)}`,
+                    amount: p.amountExtra50
+                },
+                {
+                    label: `Feriados Trabajados al ${appState.settings.overtime100Rate}%`,
+                    qty: `${formatNumber(p.sumExtra100Hours)} hs × ${formatCurrency(p.rate * p.mult100)}`,
+                    amount: p.amountExtra100
+                },
+                {
+                    label: 'Vacaciones Pagas',
+                    qty: `${formatNumber(p.sumVacationHours)} hs (${p.vacationDaysCount} días)`,
+                    amount: p.amountVacation
+                },
+                {
+                    label: `Adicional por Antigüedad (${p.seniorityPercentTotal}%)`,
+                    qty: `${appState.settings.seniorityYears} año(s) sobre remunerativo`,
+                    amount: p.amountSeniority
+                },
+                {
+                    label: 'Viático Mensual (No Remunerativo)',
+                    qty: 'Suma fija mensual',
+                    amount: p.monthlyViatico
+                },
+                {
+                    label: 'Asignación No Remunerativa',
+                    qty: 'Suma extraordinaria del mes',
+                    amount: p.noRemunerativo
+                }
+            ];
+
+            tbody.innerHTML = rows.map(r => `
+                <tr>
+                    <td class="py-3 px-4 font-medium text-slate-800">${r.label}</td>
+                    <td class="py-3 px-4 text-right text-slate-500 text-xs">${r.qty}</td>
+                    <td class="py-3 px-4 text-right font-bold text-slate-800">${formatCurrency(r.amount)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('receipt-total-gross').textContent = formatCurrency(p.totalGross);
+            document.getElementById('receipt-arca-scale').textContent = `${p.scaleLabel} (${formatNumber(p.weeklyAvgHours)} hs/sem)`;
             document.getElementById('receipt-arca-total').textContent = formatCurrency(p.arcaTotal);
         }
 
@@ -1959,7 +2213,106 @@
         };
 
         function renderHoursReport(p) {
-// ... existing code ... -->
+            const tbody = document.getElementById('report-hours-tbody');
+            const tfoot = document.getElementById('report-hours-tfoot');
+            if (!tbody || !tfoot) return;
+
+            const totalExtras = p.sumExtra50Hours + p.sumExtra100Hours;
+            document.getElementById('report-hours-subtitle').textContent = `Período: ${p.monthStr} · Jornada base: ${appState.settings.baseDailyHours} hs/día`;
+            document.getElementById('report-hours-summary-pill').textContent = `Total: ${formatNumber(p.totalNormalAndHolidayBaseHours)} hs normales | ${formatNumber(totalExtras)} hs extras`;
+
+            if (p.logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Sin registros en el período seleccionado.</td></tr>`;
+                tfoot.innerHTML = '';
+                return;
+            }
+
+            tbody.innerHTML = p.logs.map(log => {
+                const m = calculateDayMetrics(log);
+                const [y, mo, d] = log.date.split('-').map(Number);
+                const dayName = new Date(y, mo - 1, d).toLocaleDateString('es-AR', { weekday: 'short' });
+                const schedule = (log.startTime && log.endTime) ? `${log.startTime} - ${log.endTime}` : '—';
+                return `
+                    <tr>
+                        <td class="py-2.5 px-3 font-medium">${formatDateShort(log.date)}</td>
+                        <td class="py-2.5 px-3 capitalize text-slate-500">${dayName}</td>
+                        <td class="py-2.5 px-3 font-semibold">${log.type}</td>
+                        <td class="py-2.5 px-3 text-slate-500">${schedule}</td>
+                        <td class="py-2.5 px-3 text-right">${formatNumber(m.normalHours + m.holidayPaidHours)}</td>
+                        <td class="py-2.5 px-3 text-right">${formatNumber(m.extra50Hours + m.extra100Hours)}</td>
+                        <td class="py-2.5 px-3 text-right">${formatNumber(m.vacationHours)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold">${formatCurrency(m.basePay)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td colspan="4" class="py-3 px-3">TOTALES DEL PERÍODO</td>
+                    <td class="py-3 px-3 text-right">${formatNumber(p.totalNormalAndHolidayBaseHours)} hs</td>
+                    <td class="py-3 px-3 text-right">${formatNumber(totalExtras)} hs</td>
+                    <td class="py-3 px-3 text-right">${formatNumber(p.sumVacationHours)} hs</td>
+                    <td class="py-3 px-3 text-right">${formatCurrency(p.remunerativeSubtotal)}</td>
+                </tr>
+            `;
+        }
+
+        function renderContributionsReport() {
+            const p = calculateMonthlyPayroll(appState.selectedMonth);
+            const [y, m] = p.monthStr.split('-').map(Number);
+            const mTitle = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            document.getElementById('contrib-month-badge').textContent = mTitle.charAt(0).toUpperCase() + mTitle.slice(1);
+            document.getElementById('contrib-total-month-hours').textContent = `${formatNumber(p.totalWorkedAndPaidHours)} hs`;
+            document.getElementById('contrib-weekly-avg').textContent = `${formatNumber(p.weeklyAvgHours)} hs/sem`;
+            document.getElementById('contrib-scale-label').textContent = p.scaleLabel;
+            document.getElementById('contrib-scale-mode').textContent = appState.settings.arcaMode === 'auto' ? 'Detección automática activa' : 'Escala forzada manualmente';
+
+            const detailTbody = document.getElementById('contrib-detail-tbody');
+            detailTbody.innerHTML = `
+                <tr>
+                    <td class="py-3 px-4 font-semibold">Aportes Obra Social</td>
+                    <td class="py-3 px-4 text-slate-500">OSPACP / Obra Social</td>
+                    <td class="py-3 px-4 text-slate-500">Trabajadora (retención/pago)</td>
+                    <td class="py-3 px-4 text-right font-bold">${formatCurrency(p.arcaAportes)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 px-4 font-semibold">Contribuciones Jubilatorias</td>
+                    <td class="py-3 px-4 text-slate-500">SIPA / ANSES</td>
+                    <td class="py-3 px-4 text-slate-500">Empleador</td>
+                    <td class="py-3 px-4 text-right font-bold">${formatCurrency(p.arcaContribuciones)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 px-4 font-semibold">Cuota Riesgos del Trabajo</td>
+                    <td class="py-3 px-4 text-slate-500">ART / SRT</td>
+                    <td class="py-3 px-4 text-slate-500">Empleador</td>
+                    <td class="py-3 px-4 text-right font-bold">${formatCurrency(p.arcaArt)}</td>
+                </tr>
+            `;
+            document.getElementById('contrib-total-payable').textContent = formatCurrency(p.arcaTotal);
+
+            const monthsSet = new Set([appState.selectedMonth]);
+            appState.worklogs.forEach(l => monthsSet.add(l.date.slice(0, 7)));
+            const sortedMonths = Array.from(monthsSet).sort().reverse();
+
+            const histTbody = document.getElementById('contrib-history-tbody');
+            histTbody.innerHTML = sortedMonths.map(mStr => {
+                const mp = calculateMonthlyPayroll(mStr);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-semibold">${mStr}</td>
+                        <td class="py-2.5 px-3 text-right">${formatNumber(mp.totalWorkedAndPaidHours)} hs</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600">${mp.scaleLabel}</td>
+                        <td class="py-2.5 px-3 text-right">${formatCurrency(mp.arcaAportes + mp.arcaContribuciones)}</td>
+                        <td class="py-2.5 px-3 text-right">${formatCurrency(mp.arcaArt)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-slate-800">${formatCurrency(mp.arcaTotal)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-brand-700">${formatCurrency(mp.totalGross)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // -------------------------------------------------------------------------
+        // 6. ACCIONES DE FORMULARIOS, PESTAÑAS, IMPORTACIÓN E IMPRESIÓN
         // -------------------------------------------------------------------------
         window.switchTab = function(tabName) {
             appState.activeTab = tabName;
@@ -1969,4 +2322,613 @@
                 if (!viewEl || !btnEl) return;
                 if (t === tabName) {
                     viewEl.classList.remove('hidden');
-// ... existing code ... -->
+                    btnEl.classList.add('border-brand-600', 'text-brand-700', 'font-semibold');
+                    btnEl.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+                } else {
+                    viewEl.classList.add('hidden');
+                    btnEl.classList.remove('border-brand-600', 'text-brand-700', 'font-semibold');
+                    btnEl.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+                }
+            });
+            if (tabName === 'aguinaldo') renderAguinaldoView();
+            lucide.createIcons();
+        };
+
+        window.switchReportSubtab = function(sub) {
+            appState.activeReportSubtab = sub;
+            const pHoras = document.getElementById('report-panel-horas');
+            const pContrib = document.getElementById('report-panel-contribuciones');
+            const bHoras = document.getElementById('subtab-horas');
+            const bContrib = document.getElementById('subtab-contribuciones');
+            if (sub === 'horas') {
+                pHoras.classList.remove('hidden');
+                pContrib.classList.add('hidden');
+                bHoras.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2';
+                bContrib.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2';
+            } else {
+                pHoras.classList.add('hidden');
+                pContrib.classList.remove('hidden');
+                bContrib.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-2';
+                bHoras.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-2';
+            }
+        };
+
+        window.handleMonthChange = function(newMonth) {
+            if (!newMonth) return;
+            appState.selectedMonth = newMonth;
+            refreshAllViews();
+        };
+
+        window.saveCurrentMonthParams = async function() {
+            const hourlyRate = Number(document.getElementById('month-param-hourly-rate').value) || appState.settings.hourlyRate;
+            const monthlyViatico = Number(document.getElementById('month-param-viatico').value) || 0;
+            const noRemunerativo = Number(document.getElementById('month-param-norem').value) || 0;
+            await savePayrollToStorage(appState.selectedMonth, { hourlyRate, monthlyViatico, noRemunerativo });
+            refreshAllViews();
+            showToast(`Parámetros de ${appState.selectedMonth} guardados`, 'success');
+        };
+
+        window.handleLogTypeChange = function() {
+            const type = document.getElementById('log-type').value;
+            const holidayBox = document.getElementById('holiday-worked-container');
+            const holidayWorked = document.getElementById('log-holiday-worked').checked;
+            const timeContainer = document.getElementById('time-inputs-container');
+            const base = Number(appState.settings.baseDailyHours) || 5;
+
+            holidayBox.classList.toggle('hidden', type !== 'FERIADO');
+
+            if (type === 'COMPENSO') {
+                timeContainer.classList.add('opacity-40');
+                document.getElementById('log-manual-normal').value = 0;
+                document.getElementById('log-manual-extra').value = 0;
+            } else if (type === 'VACACIONES' || (type === 'FERIADO' && !holidayWorked)) {
+                timeContainer.classList.add('opacity-40');
+                document.getElementById('log-manual-normal').value = base;
+                document.getElementById('log-manual-extra').value = 0;
+            } else {
+                timeContainer.classList.remove('opacity-40');
+                handleTimeInputChange();
+            }
+            updateFormPreview();
+        };
+
+        window.handleTimeInputChange = function() {
+            const start = document.getElementById('log-start').value;
+            const end = document.getElementById('log-end').value;
+            const type = document.getElementById('log-type').value;
+            const holidayWorked = document.getElementById('log-holiday-worked').checked;
+            const base = Number(appState.settings.baseDailyHours) || 5;
+            const total = parseDurationHours(start, end);
+
+            if (type === 'FERIADO' && holidayWorked) {
+                document.getElementById('log-manual-normal').value = 0;
+                document.getElementById('log-manual-extra').value = total;
+            } else if (type === 'NORMAL') {
+                if (total <= base) {
+                    document.getElementById('log-manual-normal').value = total;
+                    document.getElementById('log-manual-extra').value = 0;
+                } else {
+                    document.getElementById('log-manual-normal').value = base;
+                    document.getElementById('log-manual-extra').value = Math.round((total - base) * 100) / 100;
+                }
+            }
+            updateFormPreview();
+        };
+
+        window.updateFormPreview = function() {
+            const dateEl = document.getElementById('log-date');
+            if (!dateEl) return;
+            const tempLog = {
+                date: dateEl.value || getTodayDateString(),
+                type: document.getElementById('log-type').value,
+                holidayWorked: document.getElementById('log-holiday-worked').checked,
+                startTime: document.getElementById('log-start').value,
+                endTime: document.getElementById('log-end').value,
+                manualNormal: document.getElementById('log-manual-normal').value,
+                manualExtra: document.getElementById('log-manual-extra').value
+            };
+            const m = calculateDayMetrics(tempLog);
+            const normShown = m.normalHours + m.holidayPaidHours + m.vacationHours;
+            const extShown = m.extra50Hours + m.extra100Hours;
+            document.getElementById('preview-breakdown').textContent = `${formatNumber(normShown)} hs normales/base · ${formatNumber(extShown)} hs extras`;
+            document.getElementById('preview-total-hours').textContent = `${formatNumber(m.totalHours)} hs`;
+            document.getElementById('preview-day-amount').textContent = formatCurrency(m.basePay);
+        };
+
+        window.handleSaveWorklog = async function(e) {
+            e.preventDefault();
+            const date = document.getElementById('log-date').value;
+            const type = document.getElementById('log-type').value;
+            const holidayWorked = document.getElementById('log-holiday-worked').checked;
+            const startTime = (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? document.getElementById('log-start').value : '';
+            const endTime = (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? document.getElementById('log-end').value : '';
+            const manualNormal = Number(document.getElementById('log-manual-normal').value) || 0;
+            const manualExtra = Number(document.getElementById('log-manual-extra').value) || 0;
+            const notes = document.getElementById('log-notes').value.trim();
+
+            const logObj = {
+                id: 'log_' + date,
+                date,
+                type,
+                holidayWorked,
+                startTime,
+                endTime,
+                manualNormal,
+                manualExtra,
+                notes
+            };
+
+            await saveWorklogToStorage(logObj);
+            appState.selectedMonth = date.slice(0, 7);
+            resetLogForm();
+            refreshAllViews();
+            showToast('Jornada guardada en la base de datos', 'success');
+        };
+
+        window.selectDateFromCalendar = function(dateStr, existingLog) {
+            document.getElementById('log-date').value = dateStr;
+            if (existingLog) {
+                editWorklog(existingLog.id);
+            } else {
+                resetLogForm();
+                document.getElementById('log-date').value = dateStr;
+                updateFormPreview();
+            }
+        };
+
+        window.editWorklog = function(logId) {
+            const log = appState.worklogs.find(l => l.id === logId);
+            if (!log) return;
+            document.getElementById('log-id').value = log.id;
+            document.getElementById('log-date').value = log.date;
+            document.getElementById('log-type').value = log.type || 'NORMAL';
+            document.getElementById('log-holiday-worked').checked = !!log.holidayWorked;
+            document.getElementById('log-start').value = log.startTime || '11:30';
+            document.getElementById('log-end').value = log.endTime || '16:30';
+            document.getElementById('log-manual-normal').value = log.manualNormal ?? 5;
+            document.getElementById('log-manual-extra').value = log.manualExtra ?? 0;
+            document.getElementById('log-notes').value = log.notes || '';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+            document.getElementById('btn-submit-text').textContent = 'Actualizar Registro';
+            handleLogTypeChange();
+        };
+
+        window.resetLogForm = function() {
+            document.getElementById('log-id').value = '';
+            document.getElementById('log-date').value = getTodayDateString();
+            document.getElementById('log-type').value = 'NORMAL';
+            document.getElementById('log-holiday-worked').checked = false;
+            document.getElementById('log-start').value = '11:30';
+            document.getElementById('log-end').value = '16:30';
+            document.getElementById('log-manual-normal').value = appState.settings.baseDailyHours || 5;
+            document.getElementById('log-manual-extra').value = 0;
+            document.getElementById('log-notes').value = '';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+            document.getElementById('btn-submit-text').textContent = 'Guardar Registro';
+            handleLogTypeChange();
+        };
+
+        window.confirmDeleteWorklog = function(logId) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-modal-title').textContent = 'Eliminar jornada';
+            document.getElementById('confirm-modal-message').textContent = '¿Seguro que deseas eliminar este registro de la base de datos?';
+            const btn = document.getElementById('confirm-modal-btn');
+            btn.onclick = async () => {
+                await deleteWorklogFromStorage(logId);
+                closeConfirmModal();
+                showToast('Registro eliminado', 'info');
+            };
+            modal.classList.remove('hidden');
+        };
+
+        window.openConfirmClearModal = function() {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-modal-title').textContent = 'Limpiar todos los registros';
+            document.getElementById('confirm-modal-message').textContent = 'Esta acción eliminará todas las jornadas cargadas en la base de datos. ¿Continuar?';
+            const btn = document.getElementById('confirm-modal-btn');
+            btn.onclick = async () => {
+                for (const l of [...appState.worklogs]) {
+                    await deleteWorklogFromStorage(l.id);
+                }
+                closeConfirmModal();
+                showToast('Registros eliminados', 'info');
+            };
+            modal.classList.remove('hidden');
+        };
+
+        window.closeConfirmModal = function() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        };
+
+        // -------------------------------------------------------------------------
+        // 7. CONFIGURACIÓN, CHECK-IN RÁPIDO, IMPORTACIÓN E IMPRESIÓN
+        // -------------------------------------------------------------------------
+        function populateSettingsForm() {
+            const s = appState.settings;
+            const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+            setV('cfg-employee-name', s.employeeName || 'Albertina');
+            setV('cfg-hourly-rate', s.hourlyRate);
+            setV('cfg-base-hours', s.baseDailyHours);
+            setV('cfg-overtime-50', s.overtime50Rate);
+            setV('cfg-overtime-100', s.overtime100Rate);
+            setV('cfg-seniority-years', s.seniorityYears);
+            setV('cfg-seniority-rate', s.seniorityPercentPerYear);
+            setV('cfg-monthly-viatico', s.monthlyViaticoFixed);
+            setV('cfg-monthly-norem', s.monthlyNoRemDefault);
+            setV('cfg-arca-mode', s.arcaMode || 'auto');
+
+            setV('arca-lt12-ap', s.arcaRates?.lt12?.aportes ?? 1580);
+            setV('arca-lt12-co', s.arcaRates?.lt12?.contribuciones ?? 410);
+            setV('arca-lt12-art', s.arcaRates?.lt12?.art ?? 4850);
+
+            setV('arca-12to16-ap', s.arcaRates?.['12to16']?.aportes ?? 2920);
+            setV('arca-12to16-co', s.arcaRates?.['12to16']?.contribuciones ?? 820);
+            setV('arca-12to16-art', s.arcaRates?.['12to16']?.art ?? 7250);
+
+            setV('arca-gte16-ap', s.arcaRates?.gte16?.aportes ?? 16800);
+            setV('arca-gte16-co', s.arcaRates?.gte16?.contribuciones ?? 1850);
+            setV('arca-gte16-art', s.arcaRates?.gte16?.art ?? 11400);
+
+            const notifEnabledEl = document.getElementById('cfg-notif-enabled');
+            if (notifEnabledEl) notifEnabledEl.checked = !!s.notifEnabled;
+            setV('cfg-notif-time', s.notifTime || '16:35');
+
+            document.querySelectorAll('.notif-day-cb').forEach(cb => {
+                cb.checked = (s.notifDays || [1, 2, 3, 4, 5]).includes(Number(cb.value));
+            });
+
+            const permEl = document.getElementById('notif-permission-status');
+            if (permEl) {
+                permEl.textContent = ('Notification' in window) ? Notification.permission : 'No soportado';
+            }
+        }
+
+        window.handleSaveSettings = async function(e) {
+            e.preventDefault();
+            const notifDays = Array.from(document.querySelectorAll('.notif-day-cb:checked')).map(cb => Number(cb.value));
+            const updated = {
+                ...appState.settings,
+                employeeName: document.getElementById('cfg-employee-name').value.trim() || 'Albertina',
+                hourlyRate: Number(document.getElementById('cfg-hourly-rate').value) || 4337.53,
+                baseDailyHours: Number(document.getElementById('cfg-base-hours').value) || 5,
+                overtime50Rate: Number(document.getElementById('cfg-overtime-50').value) || 50,
+                overtime100Rate: Number(document.getElementById('cfg-overtime-100').value) || 100,
+                seniorityYears: Number(document.getElementById('cfg-seniority-years').value) || 0,
+                seniorityPercentPerYear: Number(document.getElementById('cfg-seniority-rate').value) || 1,
+                monthlyViaticoFixed: Number(document.getElementById('cfg-monthly-viatico').value) || 0,
+                monthlyNoRemDefault: Number(document.getElementById('cfg-monthly-norem').value) || 0,
+                arcaMode: document.getElementById('cfg-arca-mode').value,
+                arcaRates: {
+                    lt12: {
+                        aportes: Number(document.getElementById('arca-lt12-ap').value) || 0,
+                        contribuciones: Number(document.getElementById('arca-lt12-co').value) || 0,
+                        art: Number(document.getElementById('arca-lt12-art').value) || 0
+                    },
+                    '12to16': {
+                        aportes: Number(document.getElementById('arca-12to16-ap').value) || 0,
+                        contribuciones: Number(document.getElementById('arca-12to16-co').value) || 0,
+                        art: Number(document.getElementById('arca-12to16-art').value) || 0
+                    },
+                    gte16: {
+                        aportes: Number(document.getElementById('arca-gte16-ap').value) || 0,
+                        contribuciones: Number(document.getElementById('arca-gte16-co').value) || 0,
+                        art: Number(document.getElementById('arca-gte16-art').value) || 0
+                    }
+                },
+                notifEnabled: document.getElementById('cfg-notif-enabled').checked,
+                notifTime: document.getElementById('cfg-notif-time').value || '16:35',
+                notifDays
+            };
+            await saveSettingsToStorage(updated);
+            showToast('Configuración guardada correctamente', 'success');
+        };
+
+        window.openQuickCheckinModal = function() {
+            const today = getTodayDateString();
+            document.getElementById('modal-checkin-date-label').textContent = `Fecha: ${formatDateShort(today)}`;
+            document.getElementById('checkin-modal').classList.remove('hidden');
+            toggleQuickModalFields();
+            lucide.createIcons();
+        };
+
+        window.closeQuickCheckinModal = function() {
+            document.getElementById('checkin-modal').classList.add('hidden');
+        };
+
+        window.toggleQuickModalFields = function() {
+            const selected = document.querySelector('input[name="quick-type"]:checked')?.value || 'NORMAL';
+            const holidayBox = document.getElementById('quick-holiday-box');
+            const holidayWorked = document.getElementById('quick-holiday-worked').checked;
+            const timeBox = document.getElementById('quick-time-box');
+            holidayBox.classList.toggle('hidden', selected !== 'FERIADO');
+            const needsHours = selected === 'NORMAL' || (selected === 'FERIADO' && holidayWorked);
+            timeBox.classList.toggle('opacity-40', !needsHours);
+        };
+
+        window.handleQuickCheckinSubmit = async function(e) {
+            e.preventDefault();
+            const today = getTodayDateString();
+            const type = document.querySelector('input[name="quick-type"]:checked')?.value || 'NORMAL';
+            const holidayWorked = document.getElementById('quick-holiday-worked').checked;
+            const startTime = document.getElementById('quick-start').value;
+            const endTime = document.getElementById('quick-end').value;
+            const notes = document.getElementById('quick-notes').value.trim();
+            const base = Number(appState.settings.baseDailyHours) || 5;
+
+            let manualNormal = base;
+            let manualExtra = 0;
+
+            if (type === 'COMPENSO') {
+                manualNormal = 0;
+                manualExtra = 0;
+            } else if (type === 'NORMAL') {
+                const dur = parseDurationHours(startTime, endTime);
+                manualNormal = Math.min(dur, base);
+                manualExtra = Math.max(0, Math.round((dur - base) * 100) / 100);
+            } else if (type === 'FERIADO' && holidayWorked) {
+                manualNormal = 0;
+                manualExtra = parseDurationHours(startTime, endTime);
+            }
+
+            await saveWorklogToStorage({
+                id: 'log_' + today,
+                date: today,
+                type,
+                holidayWorked,
+                startTime: (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? startTime : '',
+                endTime: (type === 'NORMAL' || (type === 'FERIADO' && holidayWorked)) ? endTime : '',
+                manualNormal,
+                manualExtra,
+                notes
+            });
+
+            closeQuickCheckinModal();
+            dismissBanner();
+            showToast('Jornada de hoy guardada', 'success');
+        };
+
+        function checkTodayReminderStatus() {
+            const today = getTodayDateString();
+            const dow = new Date().getDay();
+            const banner = document.getElementById('daily-reminder-banner');
+            if (!banner) return;
+            const hasLogToday = appState.worklogs.some(l => l.date === today);
+            const activeDays = appState.settings.notifDays || [1, 2, 3, 4, 5];
+            if (appState.settings.notifEnabled && activeDays.includes(dow) && !hasLogToday) {
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        window.dismissBanner = function() {
+            const banner = document.getElementById('daily-reminder-banner');
+            if (banner) banner.classList.add('hidden');
+        };
+
+        window.requestBrowserNotificationPermission = async function() {
+            if (!('Notification' in window)) {
+                showToast('Tu navegador no soporta notificaciones push', 'info');
+                return;
+            }
+            const res = await Notification.requestPermission();
+            document.getElementById('notif-permission-status').textContent = res;
+            showToast(`Permiso de notificación: ${res}`, 'info');
+        };
+
+        window.triggerTestNotification = function() {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                const n = new Notification('NiñeraPro · Recordatorio Diario', {
+                    body: 'Haz clic para registrar la jornada laboral de hoy.'
+                });
+                n.onclick = () => {
+                    window.focus();
+                    openQuickCheckinModal();
+                };
+            } else {
+                openQuickCheckinModal();
+            }
+        };
+
+        // Importación desde Excel / CSV / Google Sheets
+        window.openImportModal = function() {
+            pendingImportData = { logs: [], monthParams: {} };
+            document.getElementById('import-preview-section').classList.add('hidden');
+            document.getElementById('btn-confirm-import').disabled = true;
+            document.getElementById('import-modal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeImportModal = function() {
+            document.getElementById('import-modal').classList.add('hidden');
+        };
+
+        window.handleImportFileUpload = function(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: false });
+                    processImportedRows(rows);
+                } catch (err) {
+                    showToast('Error al leer el archivo', 'info');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        window.parsePastedText = function() {
+            const text = document.getElementById('import-paste-area').value;
+            if (!text.trim()) return;
+            const rows = text.trim().split(/\r?\n/).map(line => line.split(/\t|;/));
+            processImportedRows(rows);
+        };
+
+        function normalizeImportedDate(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+            return null;
+        }
+
+        function processImportedRows(rows) {
+            const parsedLogs = [];
+            rows.forEach(r => {
+                if (!r || r.length < 2) return;
+                const dateStr = normalizeImportedDate(r[0]);
+                if (!dateStr) return;
+                const rawType = String(r[1] || 'NORMAL').toUpperCase().trim();
+                const type = ['NORMAL', 'FERIADO', 'VACACIONES', 'COMPENSO'].includes(rawType) ? rawType : 'NORMAL';
+                const startTime = String(r[2] || '').trim();
+                const endTime = String(r[3] || '').trim();
+                const manualNormal = parseFloat(String(r[4] || '5').replace(',', '.')) || 0;
+                const manualExtra = parseFloat(String(r[5] || '0').replace(',', '.')) || 0;
+                const notes = String(r[6] || '').trim();
+
+                parsedLogs.push({
+                    id: 'log_' + dateStr,
+                    date: dateStr,
+                    type,
+                    holidayWorked: false,
+                    startTime,
+                    endTime,
+                    manualNormal,
+                    manualExtra,
+                    notes
+                });
+            });
+
+            pendingImportData.logs = parsedLogs;
+            const existingDates = new Set(appState.worklogs.map(l => l.date));
+            let newCount = 0;
+            let updCount = 0;
+            parsedLogs.forEach(l => existingDates.has(l.date) ? updCount++ : newCount++);
+
+            document.getElementById('import-new-badge').textContent = `${newCount} nuevos`;
+            document.getElementById('import-update-badge').textContent = `${updCount} a actualizar`;
+            document.getElementById('import-preview-tbody').innerHTML = parsedLogs.slice(0, 100).map(l => `
+                <tr>
+                    <td class="py-1.5 px-3 font-semibold">${existingDates.has(l.date) ? 'Actualizar' : 'Nuevo'}</td>
+                    <td class="py-1.5 px-3">${l.date}</td>
+                    <td class="py-1.5 px-3">${l.type}</td>
+                    <td class="py-1.5 px-3">${l.startTime} - ${l.endTime}</td>
+                    <td class="py-1.5 px-3 text-right">${l.manualNormal}</td>
+                    <td class="py-1.5 px-3 text-right">${l.manualExtra}</td>
+                    <td class="py-1.5 px-3">${l.notes}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('import-preview-section').classList.remove('hidden');
+            document.getElementById('btn-confirm-import').disabled = parsedLogs.length === 0;
+        }
+
+        window.confirmAndSaveImport = async function() {
+            for (const log of pendingImportData.logs) {
+                await saveWorklogToStorage(log);
+            }
+            closeImportModal();
+            showToast(`${pendingImportData.logs.length} registros importados a la BD`, 'success');
+        };
+
+        window.exportCurrentReportCSV = function() {
+            const p = calculateMonthlyPayroll(appState.selectedMonth);
+            const lines = [
+                ['Fecha', 'Tipo', 'Ingreso', 'Egreso', 'Horas Normales', 'Horas Extras', 'Horas Vacaciones', 'Importe'].join(';')
+            ];
+            p.logs.forEach(l => {
+                const m = calculateDayMetrics(l);
+                lines.push([
+                    l.date,
+                    l.type,
+                    l.startTime || '',
+                    l.endTime || '',
+                    m.normalHours + m.holidayPaidHours,
+                    m.extra50Hours + m.extra100Hours,
+                    m.vacationHours,
+                    m.basePay.toFixed(2)
+                ].join(';'));
+            });
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `NineraPro_${appState.selectedMonth}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+
+        window.printSection = function(elementId) {
+            const src = document.getElementById(elementId);
+            const printArea = document.getElementById('printable-area');
+            if (!src || !printArea) return;
+            printArea.innerHTML = src.outerHTML;
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+            printArea.innerHTML = '';
+        };
+
+        window.printCurrentReport = function() {
+            const targetId = appState.activeReportSubtab === 'horas' ? 'report-panel-horas' : 'report-panel-contribuciones';
+            printSection(targetId);
+        };
+
+        // -------------------------------------------------------------------------
+        // 8. UTILIDADES DE FORMATO, FECHA Y TOASTS
+        // -------------------------------------------------------------------------
+        function getCurrentMonthString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function getTodayDateString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatDateShort(isoStr) {
+            if (!isoStr) return '';
+            const [y, m, d] = isoStr.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function formatNumber(n) {
+            return Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function formatCurrency(n) {
+            return Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const el = document.createElement('div');
+            const bg = type === 'success' ? 'bg-emerald-700' : 'bg-slate-800';
+            el.className = `${bg} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg transition`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        // Inicialización al cargar
+        window.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            const dateInput = document.getElementById('log-date');
+            if (dateInput) dateInput.value = getTodayDateString();
+            populateSettingsForm();
+            refreshAllViews();
+            await initPersistence();
+            if (new URLSearchParams(window.location.search).get('checkin') === 'today') {
+                openQuickCheckinModal();
+            }
+        });
+    </script>
+</body>
+</html>
