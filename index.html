@@ -3,23 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NiñeraPro | Registro de Horas y Liquidación</title>
+    <title>NiñeraPro - Gestión de Horas, Liquidación y Aguinaldo</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Meta tags PWA para instalar en el celular y abrir como app -->
-    <meta name="theme-color" content="#0d9488">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="NiñeraPro">
-    <link id="pwa-manifest-link" rel="manifest" href="">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- SheetJS para lectura de archivos Excel (.xlsx / .xls / .csv) -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -29,14 +21,13 @@
                     },
                     colors: {
                         brand: {
-                            50: '#f0fdfa',
-                            100: '#ccfbf1',
-                            200: '#99f6e4',
-                            500: '#14b8a6',
-                            600: '#0d9488',
-                            700: '#0f766e',
-                            800: '#115e59',
-                            900: '#134e4a',
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
                         }
                     }
                 }
@@ -47,21 +38,22 @@
         body {
             font-family: 'Inter', sans-serif;
             background-color: #f8fafc;
-            color: #1e293b;
+            color: #0f172a;
         }
-        /* Estilos para impresión limpia de recibos e informes */
         @media print {
             body * {
                 visibility: hidden;
             }
-            #printable-area, #printable-area * {
+            #print-area, #print-area * {
                 visibility: visible;
             }
-            #printable-area {
+            #print-area {
                 position: absolute;
                 left: 0;
                 top: 0;
                 width: 100%;
+                box-shadow: none !important;
+                border: none !important;
             }
             .no-print {
                 display: none !important;
@@ -69,718 +61,532 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col antialiased selection:bg-brand-100 selection:text-brand-900">
 
-    <!-- ===================================================================== -->
-    <!-- PANTALLA DE INICIO DE SESIÓN (LOGIN)                                  -->
-    <!-- ===================================================================== -->
-    <div id="login-screen" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5">
-            <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-sm">
-                    <i data-lucide="baby" class="w-6 h-6"></i>
+    <!-- PANTALLA DE LOGIN EN LA NUBE -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-8">
+            <div class="flex flex-col items-center text-center mb-6">
+                <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-500/30 mb-3">
+                    <i data-lucide="baby" class="w-8 h-8"></i>
                 </div>
-                <div>
-                    <h2 class="text-xl font-bold text-slate-800">Niñera<span class="text-brand-600">Pro</span></h2>
-                    <p class="text-xs text-slate-500">Acceso al control de horas y liquidación</p>
+                <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">NiñeraPro</h1>
+                <p class="text-xs font-medium text-slate-500 mt-1">Gestión Compartida en la Nube · Horas, Sueldos y Aguinaldo</p>
+                <div id="cloud-status-pill" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span>Conectando con Firebase...</span>
                 </div>
             </div>
 
-            <div id="login-auth-mode-banner" class="text-xs bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-indigo-900 flex items-center justify-between gap-2">
-                <div>Base de datos: <strong id="login-auth-mode-label" class="font-bold">Cloud Firestore</strong></div>
-                <button type="button" onclick="openCloudConfigModal()" class="text-xs font-bold text-indigo-700 underline hover:text-indigo-900">Configurar BD</button>
-            </div>
-
-            <form id="login-form" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+            <form id="login-form" class="space-y-4">
                 <div>
                     <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
-                    <input type="email" id="login-email" required autocomplete="email" placeholder="usuario@correo.com" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="usuario@correo.com" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
                 </div>
                 <div>
                     <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
-                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
                 </div>
-                <p id="login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
-                <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
+
+                <div id="login-error-msg" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 leading-relaxed"></div>
+
+                <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2">
                     <i data-lucide="log-in" class="w-4 h-4"></i>
-                    <span>Iniciar Sesión en la Nube</span>
+                    <span id="btn-login-label">Iniciar Sesión en la Nube</span>
                 </button>
             </form>
 
-            <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
-                <p class="font-semibold text-slate-700">Modo Web + Base de Datos Cloud Firestore:</p>
-                <p>Los registros, liquidaciones y configuraciones se guardan en tu base de datos compartida en la nube.</p>
-                <p>Si necesitás cambiar el proyecto Firebase, hacé clic en <strong>Configurar BD</strong> arriba.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- MODAL DE CONFIGURACIÓN DE BASE DE DATOS (FIREBASE FIRESTORE)        -->
-    <!-- ===================================================================== -->
-    <div id="cloud-config-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-2.5">
-                    <div class="bg-indigo-100 text-indigo-700 p-2 rounded-xl">
-                        <i data-lucide="database" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-bold text-base text-slate-800">Conexión a Base de Datos (Cloud Firestore)</h3>
-                        <p class="text-xs text-slate-500">Pega el objeto <code>firebaseConfig</code> de tu proyecto en Firebase Console</p>
-                    </div>
-                </div>
-                <button type="button" onclick="closeCloudConfigModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>Proyecto: <strong id="login-project-id" class="text-slate-700">ninera-pro</strong></span>
+                <button type="button" onclick="openCloudConfigModal()" class="text-brand-600 hover:text-brand-700 font-semibold inline-flex items-center gap-1">
+                    <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                    Configurar BD
                 </button>
             </div>
-
-            <div class="space-y-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
-                <p class="font-semibold text-slate-800">Pasos rápidos en Firebase:</p>
-                <p>1. Crea un proyecto en <strong>console.firebase.google.com</strong>.</p>
-                <p>2. Activa <strong>Authentication → Método de acceso → Correo electrónico/contraseña</strong> y crea tu usuario en <strong>Usuarios</strong>.</p>
-                <p>3. Crea una base de datos en <strong>Firestore Database</strong> y pega aquí la configuración de tu Web App.</p>
-            </div>
-
-            <div>
-                <label for="firebase-config-input" class="block text-xs font-semibold text-slate-700 mb-1">JSON o bloque <code>firebaseConfig</code></label>
-                <textarea id="firebase-config-input" rows="7" placeholder='{
-  "apiKey": "AIza...",
-  "authDomain": "tu-proyecto.firebaseapp.com",
-  "projectId": "tu-proyecto",
-  "storageBucket": "tu-proyecto.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:abcdef"
-}' class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
-            </div>
-
-            <p id="cloud-config-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
-
-            <div class="flex items-center justify-end gap-2 pt-2">
-                <button type="button" onclick="closeCloudConfigModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm">Cancelar</button>
-                <button type="button" onclick="handleSaveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs sm:text-sm shadow transition">Guardar y Conectar BD</button>
-            </div>
         </div>
     </div>
 
-    <!-- Barra Superior -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between items-center h-16">
-                <!-- Logo y Título -->
+    <!-- APLICACIÓN PRINCIPAL (OCULTA HASTA INICIAR SESIÓN) -->
+    <div id="app-shell" class="hidden flex-1 flex flex-col">
+        <!-- BARRA SUPERIOR -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
                         <i data-lucide="baby" class="w-6 h-6"></i>
                     </div>
                     <div>
-                        <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">Niñera<span class="text-brand-600">Pro</span></h1>
-                        <p class="text-xs text-slate-500 hidden sm:block">Casas Particulares · Argentina</p>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-lg tracking-tight text-slate-900">NiñeraPro</span>
+                            <span id="sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Sincronizado
+                            </span>
+                        </div>
+                        <p id="current-user-email" class="text-xs text-slate-500 truncate max-w-[220px] sm:max-w-xs"></p>
                     </div>
                 </div>
 
-                <!-- Estado de sincronización y Botones de Acción -->
-                <div class="flex items-center gap-2 sm:gap-3">
-                    <div id="db-status-badge" class="hidden md:flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="db-status-dot"></span>
-                        <span id="db-status-text">Conectando...</span>
+                <!-- SELECTOR DE MES GLOBAL Y ACCIONES -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div class="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+                        <i data-lucide="calendar" class="w-4 h-4 text-brand-600"></i>
+                        <label for="global-month-picker" class="text-xs font-semibold text-slate-600 hidden sm:inline">Período:</label>
+                        <input type="month" id="global-month-picker" onchange="handleGlobalMonthChange(this.value)" class="bg-transparent text-sm font-bold text-slate-800 outline-none cursor-pointer">
                     </div>
 
-                    <button onclick="openImportModal()" class="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm" title="Importar desde Excel, CSV o Google Sheets">
-                        <i data-lucide="file-up" class="w-4 h-4 text-emerald-600"></i>
-                        <span class="hidden sm:inline">Importar Archivo</span>
-                        <span class="sm:hidden">Importar</span>
+                    <button type="button" onclick="openCloudConfigModal()" title="Configurar Base de Datos" class="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-brand-600 transition">
+                        <i data-lucide="database" class="w-4 h-4"></i>
                     </button>
 
-                    <button onclick="openQuickCheckinModal()" class="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm" title="Simular notificación / Cargar jornada de hoy">
-                        <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>
-                        <span class="hidden sm:inline">Recordatorio Hoy</span>
-                        <span class="sm:hidden">Hoy</span>
-                    </button>
-
-                    <button onclick="handleLogout()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition" title="Cerrar sesión">
+                    <button type="button" onclick="handleLogout()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline" id="header-user-label">Salir</span>
+                        <span class="hidden sm:inline">Salir</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Barra de Pestañas -->
-            <nav class="flex gap-1 sm:gap-6 -mb-px overflow-x-auto">
-                <button id="tab-registro" onclick="switchTab('registro')" class="py-3 px-2 sm:px-1 border-b-2 border-brand-600 text-brand-700 font-semibold text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
-                    <i data-lucide="calendar-check" class="w-4 h-4"></i>
-                    <span>Registro Diario</span>
-                </button>
-                <button id="tab-liquidacion" onclick="switchTab('liquidacion')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
-                    <i data-lucide="calculator" class="w-4 h-4"></i>
-                    <span>Liquidación Sueldo</span>
-                </button>
-                <button id="tab-aguinaldo" onclick="switchTab('aguinaldo')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
-                    <i data-lucide="gift" class="w-4 h-4"></i>
-                    <span>Aguinaldo (SAC)</span>
-                </button>
-                <button id="tab-informes" onclick="switchTab('informes')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
-                    <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i>
-                    <span>Informes</span>
-                </button>
-                <button id="tab-configuracion" onclick="switchTab('configuracion')" class="py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition">
-                    <i data-lucide="settings" class="w-4 h-4"></i>
-                    <span>Configuración</span>
-                </button>
-            </nav>
-        </div>
-    </header>
+            <!-- NAVEGACIÓN POR PESTAÑAS -->
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100">
+                <nav class="flex gap-1 overflow-x-auto py-1.5" aria-label="Tabs">
+                    <button type="button" id="tab-registro" onclick="switchTab('registro')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap bg-brand-50 text-brand-700">
+                        <i data-lucide="clock" class="w-4 h-4"></i>
+                        Registro y Calendario
+                    </button>
+                    <button type="button" id="tab-liquidacion" onclick="switchTab('liquidacion')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                        <i data-lucide="receipt" class="w-4 h-4"></i>
+                        Liquidación Sueldo
+                    </button>
+                    <button type="button" id="tab-aguinaldo" onclick="switchTab('aguinaldo')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                        <i data-lucide="gift" class="w-4 h-4"></i>
+                        Aguinaldo (SAC)
+                    </button>
+                    <button type="button" id="tab-config" onclick="switchTab('config')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        Configuración
+                    </button>
+                </nav>
+            </div>
+        </header>
 
-    <!-- CONTENIDO PRINCIPAL -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- CONTENIDO PRINCIPAL -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-        <!-- Banner de Recordatorio Diario Pendiente -->
-        <div id="daily-reminder-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm no-print">
-            <div class="flex items-start sm:items-center gap-3">
-                <div class="bg-amber-400/20 text-amber-700 p-2 rounded-xl shrink-0">
-                    <i data-lucide="clock" class="w-5 h-5"></i>
+            <!-- KPIs SUPERIORES DEL MES -->
+            <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 no-print">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500">Horas Normales</p>
+                    <p id="kpi-normal-hours" class="text-2xl font-extrabold text-slate-900 mt-1">0 hs</p>
+                    <p id="kpi-normal-sub" class="text-[11px] text-slate-500 mt-0.5">Incluye absorbidas</p>
                 </div>
-                <div>
-                    <p class="text-sm font-bold text-amber-950" id="banner-title">Jornada de hoy pendiente de carga</p>
-                    <p class="text-xs text-amber-800" id="banner-subtitle">Recordatorio diario configurado · Registra qué tipo de hora fue y el horario.</p>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500">Extras 50% / 100%</p>
+                    <p id="kpi-extra-hours" class="text-2xl font-extrabold text-indigo-600 mt-1">0 / 0 hs</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Sáb/Dom/Feriados al 100%</p>
                 </div>
-            </div>
-            <div class="flex items-center gap-2 self-end sm:self-center">
-                <button onclick="openQuickCheckinModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
-                    Cargar ahora
-                </button>
-                <button onclick="dismissBanner()" class="text-amber-700 hover:bg-amber-100 p-2 rounded-xl transition" title="Ocultar aviso">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-        </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500">Saldo a Compensar</p>
+                    <p id="kpi-comp-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0 hs</p>
+                    <p id="kpi-comp-sub" class="text-[11px] text-slate-500 mt-0.5">0 hs acumuladas / 0 devueltas</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-500">Días Registrados</p>
+                    <p id="kpi-days-count" class="text-2xl font-extrabold text-slate-900 mt-1">0 días</p>
+                    <p id="kpi-hourly-rate-badge" class="text-[11px] text-brand-600 font-semibold mt-0.5">Valor hora: $0</p>
+                </div>
+                <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-brand-600 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
+                    <p class="text-xs font-semibold text-brand-100">Neto Estimado Mes</p>
+                    <p id="kpi-net-total" class="text-2xl font-extrabold mt-1">$0</p>
+                    <p class="text-[11px] text-brand-100 mt-0.5">Con antigüedad y viáticos</p>
+                </div>
+            </section>
 
-        <!-- Selector de Mes Global y KPIs -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 no-print">
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-                <label for="global-month-picker" class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Mes de Trabajo</label>
-                <input type="month" id="global-month-picker" onchange="handleMonthChange(this.value)" class="w-full font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none">
-            </div>
+            <!-- VISTA 1: REGISTRO Y CALENDARIO -->
+            <section id="view-registro" class="space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- FORMULARIO DE CARGA DE JORNADA -->
+                    <div class="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 id="form-title" class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i>
+                                Registrar Jornada
+                            </h2>
+                            <button type="button" id="btn-cancel-edit" onclick="resetLogForm()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 underline">
+                                Cancelar edición
+                            </button>
+                        </div>
 
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Horas Normales</p>
-                <p class="text-2xl font-bold text-slate-800 mt-1" id="kpi-normal-hours">0 hs</p>
-                <p class="text-xs text-slate-400 mt-0.5" id="kpi-normal-sub">Base: 5 hs/día</p>
-            </div>
+                        <form id="worklog-form" onsubmit="handleSaveWorklog(event)" class="space-y-4">
+                            <input type="hidden" id="log-id">
 
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">Horas Extras / 100%</p>
-                <p class="text-2xl font-bold text-amber-600 mt-1" id="kpi-extra-hours">0 hs</p>
-                <p class="text-xs text-slate-400 mt-0.5" id="kpi-extra-sub">50% sem. · 100% Sáb/Dom</p>
-            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="log-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha</label>
+                                    <input type="date" id="log-date" required onchange="handleLogDateChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <p id="log-day-hint" class="text-[11px] font-semibold text-slate-500 mt-1"></p>
+                                </div>
+                                <div>
+                                    <label for="log-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Jornada</label>
+                                    <select id="log-type" onchange="handleLogTypeChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white">
+                                        <option value="normal">Jornada Normal / Fin de Semana</option>
+                                        <option value="compensar">No trabajó (A compensar)</option>
+                                        <option value="feriado">Feriado Trabajado (100%)</option>
+                                        <option value="vacaciones">Vacaciones / Licencia Paga</option>
+                                        <option value="ausencia">Ausencia sin goce</option>
+                                    </select>
+                                </div>
+                            </div>
 
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wider text-purple-600">A Compensar / Esp.</p>
-                <p class="text-2xl font-bold text-purple-700 mt-1" id="kpi-special-days">0 hs pend.</p>
-                <p class="text-xs text-slate-400 mt-0.5" id="kpi-special-sub">Vacaciones y compensación</p>
-            </div>
+                            <!-- BLOQUE DE HORARIO / HORAS -->
+                            <div id="time-inputs-wrapper" class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label for="log-start" class="block text-xs font-semibold text-slate-700 mb-1">Hora Entrada</label>
+                                    <input type="time" id="log-start" value="08:00" onchange="recalcDurationPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                </div>
+                                <div>
+                                    <label for="log-end" class="block text-xs font-semibold text-slate-700 mb-1">Hora Salida</label>
+                                    <input type="time" id="log-end" value="13:00" onchange="recalcDurationPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                </div>
+                            </div>
 
-            <div class="bg-gradient-to-br from-brand-600 to-brand-700 p-4 rounded-2xl text-white shadow-sm sm:col-span-2 lg:col-span-1">
-                <p class="text-xs font-semibold uppercase tracking-wider text-brand-100">Sueldo Bruto Est.</p>
-                <p class="text-2xl font-bold mt-1" id="kpi-estimated-gross">$0</p>
-                <p class="text-xs text-brand-100 mt-0.5">Incluye antigüedad y viático</p>
-            </div>
-        </div>
+                            <!-- BLOQUE HORAS A COMPENSAR -->
+                            <div id="comp-hours-wrapper" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3">
+                                <label for="log-comp-hours" class="block text-xs font-bold text-amber-900 mb-1">Horas a compensar en el mes</label>
+                                <input type="number" id="log-comp-hours" step="0.5" min="0.5" max="24" value="5" class="w-full border border-amber-300 bg-white rounded-xl px-3 py-2 text-sm font-bold text-amber-900 focus:ring-2 focus:ring-amber-500 outline-none">
+                                <p class="text-[11px] text-amber-800 mt-1">Las horas que superen las 5 hs diarias en días posteriores del mes absorberán este saldo antes de contarse como extras.</p>
+                            </div>
 
-        <!-- ===================================================================== -->
-        <!-- VISTA 1: REGISTRO DIARIO Y CALENDARIO                                 -->
-        <!-- ===================================================================== -->
-        <section id="view-registro" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+                                <span class="text-xs font-semibold text-slate-600">Cómputo de la jornada:</span>
+                                <span id="duration-preview-badge" class="text-xs font-extrabold text-brand-700">5.00 hs</span>
+                            </div>
 
-            <!-- Columna Izquierda: Formulario de Carga / Edición (5 cols) -->
-            <div class="lg:col-span-5 space-y-6">
-                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2" id="form-title">
-                            <i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i>
-                            <span>Registrar Jornada</span>
-                        </h2>
-                        <button type="button" id="btn-cancel-edit" onclick="resetLogForm()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">
-                            Cancelar edición
-                        </button>
+                            <div>
+                                <label for="log-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notas / Observaciones (opcional)</label>
+                                <input type="text" id="log-notes" placeholder="Ej: Se quedó 1h más, feriado nacional, etc." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+
+                            <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span id="btn-save-label">Guardar Jornada</span>
+                            </button>
+                        </form>
                     </div>
 
-                    <form id="worklog-form" onsubmit="handleSaveWorklog(event)" class="space-y-4">
-                        <input type="hidden" id="log-id">
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- CALENDARIO MENSUAL -->
+                    <div class="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                             <div>
-                                <label for="log-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha</label>
-                                <input type="date" id="log-date" required onchange="handleLogDateChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <h2 id="calendar-month-title" class="text-base font-extrabold text-slate-900 capitalize">Calendario</h2>
+                                <p class="text-xs text-slate-500">Tocá cualquier día para cargar o editar su jornada</p>
                             </div>
-                            <div>
-                                <label for="log-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Jornada</label>
-                                <select id="log-type" onchange="handleLogTypeChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
-                                    <option value="normal">Día Normal (5 hs base)</option>
-                                    <option value="finde">Sábado / Domingo (100%)</option>
-                                    <option value="compensar">No trabajó (A compensar)</option>
-                                    <option value="feriado_trabajado">Feriado Trabajado (100%)</option>
-                                    <option value="feriado_no_trabajado">Feriado No Trabajado</option>
-                                    <option value="vacaciones">Vacaciones (5 hs/día)</option>
-                                    <option value="licencia_paga">Licencia Paga (5 hs/día)</option>
-                                    <option value="ausencia_sin_goce">Ausencia Sin Goce</option>
-                                </select>
+                            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Normal</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">100% / Sáb-Dom</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">Compensa</span>
                             </div>
                         </div>
 
-                        <div id="weekend-alert-box" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800 flex items-center gap-2">
-                            <i data-lucide="sparkles" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                            <span><strong>Fin de semana detectado:</strong> Las horas trabajadas en Sábado o Domingo se liquidan al <strong>100% (doble: 1 h = 2 hs)</strong>.</span>
+                        <!-- CABECERA DÍAS DE LA SEMANA (LUN A DOM) -->
+                        <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-slate-500 mb-2">
+                            <div class="py-1">Lun</div>
+                            <div class="py-1">Mar</div>
+                            <div class="py-1">Mié</div>
+                            <div class="py-1">Jue</div>
+                            <div class="py-1">Vie</div>
+                            <div class="py-1 text-indigo-600">Sáb</div>
+                            <div class="py-1 text-indigo-600">Dom</div>
                         </div>
 
-                        <div id="compensar-hours-box" class="hidden bg-purple-50 border border-purple-200 rounded-xl p-3.5 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="log-compensate-hours" class="text-xs font-bold text-purple-900">Horas a compensar en el mes:</label>
-                                <input type="number" id="log-compensate-hours" step="0.5" min="0.5" max="12" value="5" oninput="updateLiveHoursPreview()" class="w-24 border border-purple-300 rounded-lg px-2.5 py-1 text-sm font-bold text-purple-900 bg-white focus:ring-2 focus:ring-purple-500 outline-none text-right">
-                            </div>
-                            <p class="text-[11px] text-purple-800 leading-relaxed">
-                                Este día no se suman horas trabajadas, pero se acumulan <strong>horas a compensar</strong>. En días posteriores del mismo mes, las horas que superen las 5 hs diarias se contarán primero como <strong>normales</strong> hasta cubrir este saldo.
-                            </p>
-                        </div>
-
-                        <div id="time-inputs-container" class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label for="log-start" class="block text-xs font-semibold text-slate-700 mb-1">Hora Entrada</label>
-                                <input type="time" id="log-start" value="08:00" onchange="updateLiveHoursPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                            </div>
-                            <div>
-                                <label for="log-end" class="block text-xs font-semibold text-slate-700 mb-1">Hora Salida</label>
-                                <input type="time" id="log-end" value="13:00" onchange="updateLiveHoursPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                            </div>
-                        </div>
-
-                        <!-- Vista previa en vivo del cálculo del día -->
-                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between text-xs">
-                            <div>
-                                <span class="text-slate-500 block">Cálculo estimado del día:</span>
-                                <span class="font-bold text-slate-800 text-sm" id="live-hours-summary">5.00 hs normales · 0.00 hs extras</span>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-lg bg-brand-100 text-brand-800 font-bold" id="live-day-amount">$0</span>
-                        </div>
-
-                        <div>
-                            <label for="log-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notas / Observaciones (opcional)</label>
-                            <input type="text" id="log-notes" placeholder="Ej: Se quedó 1 hora más, feriado nacional, compensa lunes..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-
-                        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span id="btn-save-text">Guardar Jornada</span>
-                        </button>
-                    </form>
-                </div>
-
-                <!-- Calendario Visual del Mes -->
-                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Calendario del Mes</h3>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Normal</span>
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Extras</span>
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Sáb/Dom 100%</span>
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Compensa</span>
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Vac/Fer</span>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-slate-400 mb-1.5">
-                        <div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div>
-                    </div>
-                    <div id="month-calendar-grid" class="grid grid-cols-7 gap-1.5">
-                        <!-- Se llena dinámicamente por JS -->
+                        <!-- GRILLA DEL CALENDARIO -->
+                        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Columna Derecha: Listado de Registros del Mes (7 cols) -->
-            <div class="lg:col-span-7">
+                <!-- TABLA DETALLADA DE JORNADAS DEL MES -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-base sm:text-lg font-bold text-slate-800">Detalle de Días Cargados</h2>
-                            <p class="text-xs text-slate-500" id="logs-list-subtitle">Mostrando registros del mes seleccionado</p>
+                            <h3 class="text-base font-extrabold text-slate-900">Detalle Cronológico del Mes</h3>
+                            <p class="text-xs text-slate-500">Muestra cómo se distribuyen horas normales, absorción de compensación y extras</p>
                         </div>
-                        <span class="text-xs font-semibold bg-slate-100 text-slate-700 px-3 py-1 rounded-full self-start sm:self-center" id="logs-count-badge">0 registros</span>
                     </div>
-
-                    <div id="worklogs-empty-state" class="p-10 text-center space-y-2">
-                        <div class="bg-slate-100 w-12 h-12 rounded-2xl flex items-center justify-center mx-auto text-slate-400">
-                            <i data-lucide="calendar-plus" class="w-6 h-6"></i>
-                        </div>
-                        <p class="text-sm font-semibold text-slate-700">Aún no hay jornadas cargadas en este mes</p>
-                        <p class="text-xs text-slate-500 max-w-sm mx-auto">Usa el formulario de la izquierda o el botón "Recordatorio Hoy" para registrar las horas trabajadas, feriados, vacaciones o días a compensar.</p>
-                    </div>
-
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse hidden" id="worklogs-table">
+                        <table class="w-full text-left border-collapse">
                             <thead>
-                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
-                                    <th class="py-3 px-4 font-semibold">Fecha</th>
-                                    <th class="py-3 px-4 font-semibold">Tipo / Horario</th>
-                                    <th class="py-3 px-4 font-semibold text-right">Normales</th>
-                                    <th class="py-3 px-4 font-semibold text-right">Ext / 100%</th>
-                                    <th class="py-3 px-4 font-semibold text-right">Subtotal</th>
-                                    <th class="py-3 px-4 font-semibold text-center">Acciones</th>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4">Fecha / Día</th>
+                                    <th class="py-3 px-4">Tipo</th>
+                                    <th class="py-3 px-4">Horario</th>
+                                    <th class="py-3 px-4 text-right">Normales</th>
+                                    <th class="py-3 px-4 text-right">Ext. 50%</th>
+                                    <th class="py-3 px-4 text-right">100% (Sáb/Dom/Fer)</th>
+                                    <th class="py-3 px-4 text-right">Compensación</th>
+                                    <th class="py-3 px-4 text-right">Acciones</th>
                                 </tr>
                             </thead>
-                            <tbody id="worklogs-tbody" class="divide-y divide-slate-100 text-sm">
-                                <!-- Se llena dinámicamente por JS -->
-                            </tbody>
+                            <tbody id="worklogs-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
                         </table>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <!-- ===================================================================== -->
-        <!-- VISTA 2: LIQUIDACIÓN DE SUELDO Y RECIBO                               -->
-        <!-- ===================================================================== -->
-        <section id="view-liquidacion" class="hidden space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- Panel de Ajustes de Liquidación (4 cols) -->
-                <div class="lg:col-span-4 space-y-4 no-print">
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <i data-lucide="sliders" class="w-5 h-5 text-brand-600"></i>
-                            <span>Ajustes del Mes</span>
-                        </h2>
-
+            <!-- VISTA 2: LIQUIDACIÓN DE SUELDO MENSUAL -->
+            <section id="view-liquidacion" class="hidden space-y-6">
+                <!-- AJUSTES DEL MES (VALOR HORA POR MES, VIÁTICOS, ANTIGÜEDAD) -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm no-print">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <div>
-                            <label for="liq-hourly-rate" class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora Base del Mes ($)</label>
-                            <input type="number" id="liq-hourly-rate" step="10" min="0" value="3500" oninput="recalculateAndRenderAll()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
-                            <p class="text-[11px] text-slate-400 mt-1">Permite definir un valor hora distinto por mes (para paritarias/aumentos) sin alterar meses anteriores.</p>
+                            <h2 class="text-base font-extrabold text-slate-900">Ajustes de Liquidación del Mes</h2>
+                            <p class="text-xs text-slate-500">Podés definir el valor hora específico para este mes sin alterar los meses anteriores</p>
+                        </div>
+                        <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            Imprimir / Guardar PDF
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label for="pay-hourly-rate" class="block text-xs font-bold text-brand-700 mb-1">Valor Hora Base del Mes ($)</label>
+                            <input type="number" id="pay-hourly-rate" step="0.01" min="0" onchange="handlePayrollAdjustmentChange()" class="w-full border-2 border-brand-200 bg-brand-50/40 rounded-xl px-3.5 py-2 text-sm font-extrabold text-slate-900 focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="pay-viaticos" class="block text-xs font-semibold text-slate-700 mb-1">Viáticos Mensuales ($)</label>
+                            <input type="number" id="pay-viaticos" step="0.01" min="0" onchange="handlePayrollAdjustmentChange()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="pay-seniority-years" class="block text-xs font-semibold text-slate-700 mb-1">Años de Antigüedad (1% c/u)</label>
+                            <input type="number" id="pay-seniority-years" step="1" min="0" max="50" onchange="handlePayrollAdjustmentChange()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="pay-bonus" class="block text-xs font-semibold text-slate-700 mb-1">Adicional / Premio ($)</label>
+                            <input type="number" id="pay-bonus" step="0.01" min="0" onchange="handlePayrollAdjustmentChange()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RECIBO DE LIQUIDACIÓN IMPRIMIBLE -->
+                <div id="print-area" class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+                        <div>
+                            <span class="inline-block px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-bold uppercase tracking-wider mb-2">Liquidación de Haberes</span>
+                            <h3 id="receipt-title" class="text-xl font-extrabold text-slate-900">Período Mensual</h3>
+                            <p id="receipt-worker-info" class="text-xs text-slate-500 mt-1">Personal de Casas Particulares</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs text-slate-500">Valor Hora Aplicado</p>
+                            <p id="receipt-hourly-rate" class="text-lg font-extrabold text-brand-600">$0,00</p>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                    <th class="py-2.5">Concepto</th>
+                                    <th class="py-2.5 text-right">Cantidad / Detalle</th>
+                                    <th class="py-2.5 text-right">Importe</th>
+                                </tr>
+                            </thead>
+                            <tbody id="receipt-lines" class="divide-y divide-slate-100 text-sm"></tbody>
+                            <tfoot>
+                                <tr class="border-t-2 border-slate-900 bg-slate-50 font-extrabold text-base">
+                                    <td class="py-3.5 px-3 rounded-l-xl" colspan="2">TOTAL NETO A PERCIBIR</td>
+                                    <td id="receipt-grand-total" class="py-3.5 px-3 text-right text-brand-700 rounded-r-xl">$0,00</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div id="receipt-comp-summary" class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900"></div>
+                </div>
+            </section>
+
+            <!-- VISTA 3: AGUINALDO (SAC) -->
+            <section id="view-aguinaldo" class="hidden space-y-6">
+                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="gift" class="w-5 h-5 text-brand-600"></i>
+                                Cálculo de Aguinaldo (SAC - Sueldo Anual Complementario)
+                            </h2>
+                            <p class="text-xs text-slate-500">Calcula el 50% de la mejor remuneración mensual devengada del semestre usando tus registros guardados</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        <div>
+                            <label for="sac-year" class="block text-xs font-semibold text-slate-700 mb-1">Año</label>
+                            <input type="number" id="sac-year" min="2020" max="2099" onchange="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="sac-semester" class="block text-xs font-semibold text-slate-700 mb-1">Semestre</label>
+                            <select id="sac-semester" onchange="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="1">1° Semestre (Enero - Junio)</option>
+                                <option value="2">2° Semestre (Julio - Diciembre)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="sac-months-worked" class="block text-xs font-semibold text-slate-700 mb-1">Meses trabajados en semestre</label>
+                            <select id="sac-months-worked" onchange="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="6">6 meses (Completo - 100% SAC)</option>
+                                <option value="5">5 meses (Proporcional)</option>
+                                <option value="4">4 meses (Proporcional)</option>
+                                <option value="3">3 meses (Proporcional)</option>
+                                <option value="2">2 meses (Proporcional)</option>
+                                <option value="1">1 mes (Proporcional)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="sac-include-viaticos" class="block text-xs font-semibold text-slate-700 mb-1">¿Incluir viáticos en base?</label>
+                            <select id="sac-include-viaticos" onchange="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold bg-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="no">No (Solo remunerativos)</option>
+                                <option value="yes">Sí (Incluir viáticos)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- TARJETAS RESUMEN AGUINALDO -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                            <p class="text-xs font-semibold text-slate-500">Mejor Remuneración del Semestre</p>
+                            <p id="sac-best-amount" class="text-2xl font-extrabold text-slate-900 mt-1">$0,00</p>
+                            <p id="sac-best-month" class="text-xs font-semibold text-brand-600 mt-1">Sin datos en el semestre</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                            <p class="text-xs font-semibold text-slate-500">Base Manual Opcional ($)</p>
+                            <input type="number" id="sac-manual-override" step="0.01" min="0" placeholder="Dejar vacío para automático" oninput="renderAguinaldoView()" class="mt-1 w-full border border-slate-300 bg-white rounded-xl px-3 py-1.5 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none">
+                            <p class="text-[11px] text-slate-500 mt-1">Sobrescribe la mejor remuneración detectada</p>
+                        </div>
+                        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-md">
+                            <p class="text-xs font-semibold text-emerald-100">Aguinaldo (SAC) a Cobrar</p>
+                            <p id="sac-final-amount" class="text-3xl font-extrabold mt-1">$0,00</p>
+                            <p id="sac-formula-hint" class="text-xs text-emerald-100 mt-1">50% de la mejor remuneración</p>
+                        </div>
+                    </div>
+
+                    <!-- DESGLOSE MES A MES DEL SEMESTRE -->
+                    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                    <th class="py-3 px-4">Mes</th>
+                                    <th class="py-3 px-4 text-right">Valor Hora</th>
+                                    <th class="py-3 px-4 text-right">Horas Totales</th>
+                                    <th class="py-3 px-4 text-right">Remunerativo</th>
+                                    <th class="py-3 px-4 text-right">Viáticos</th>
+                                    <th class="py-3 px-4 text-right">Base Evaluada</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sac-months-table" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VISTA 4: CONFIGURACIÓN GENERAL -->
+            <section id="view-config" class="hidden">
+                <div class="max-w-2xl bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">Configuración General</h2>
+                        <p class="text-xs text-slate-500">Valores predeterminados para nuevos meses y datos para el recibo</p>
+                    </div>
+
+                    <form onsubmit="handleSaveSettings(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="cfg-worker-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la Trabajadora</label>
+                                <input type="text" id="cfg-worker-name" placeholder="Ej: María González" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label for="cfg-employer-name" class="block text-xs font-semibold text-slate-700 mb-1">Empleador / Familia</label>
+                                <input type="text" id="cfg-employer-name" placeholder="Ej: Familia Pérez" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
                         </div>
 
-                        <div>
-                            <label for="liq-viatico" class="block text-xs font-semibold text-slate-700 mb-1">Viático Mensual ($)</label>
-                            <input type="number" id="liq-viatico" step="100" min="0" value="40000" oninput="recalculateAndRenderAll()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label for="cfg-default-rate" class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora Base ($)</label>
+                                <input type="number" id="cfg-default-rate" step="0.01" min="0" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label for="cfg-default-viaticos" class="block text-xs font-semibold text-slate-700 mb-1">Viáticos Base ($)</label>
+                                <input type="number" id="cfg-default-viaticos" step="0.01" min="0" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div>
+                                <label for="cfg-seniority-years" class="block text-xs font-semibold text-slate-700 mb-1">Años Antigüedad</label>
+                                <input type="number" id="cfg-seniority-years" step="1" min="0" max="50" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
                         </div>
 
-                        <div>
-                            <label for="liq-deductions" class="block text-xs font-semibold text-slate-700 mb-1">Descuentos / Adelantos ($)</label>
-                            <input type="number" id="liq-deductions" step="100" min="0" value="0" oninput="recalculateAndRenderAll()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-
-                        <div>
-                            <label for="liq-notes" class="block text-xs font-semibold text-slate-700 mb-1">Observaciones en el Recibo</label>
-                            <textarea id="liq-notes" rows="2" oninput="recalculateAndRenderAll()" placeholder="Ej: Liquidación correspondiente al mes trabajado..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
-                        </div>
-
-                        <div class="pt-2 flex flex-col gap-2">
-                            <button onclick="saveCurrentPayrollSnapshot()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                                <span>Guardar Liquidación en BD</span>
+                        <div class="pt-2">
+                            <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 py-2.5 rounded-xl shadow transition inline-flex items-center gap-2">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                Guardar Configuración en la Nube
                             </button>
-                            <button onclick="window.print()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                                <i data-lucide="printer" class="w-4 h-4"></i>
-                                <span>Imprimir / Guardar PDF</span>
-                            </button>
                         </div>
-                    </div>
+                    </form>
                 </div>
+            </section>
+        </main>
+    </div>
 
-                <!-- Recibo de Liquidación Imprimible (8 cols) -->
-                <div class="lg:col-span-8">
-                    <div id="printable-area" class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-4 gap-3">
-                            <div>
-                                <span class="text-xs font-bold uppercase tracking-wider text-brand-600">Casas Particulares · Ley 26.844</span>
-                                <h2 class="text-xl font-bold text-slate-900 mt-0.5">Recibo de Liquidación Mensual</h2>
-                                <p class="text-xs text-slate-500" id="recibo-period-label">Período: -</p>
-                            </div>
-                            <div class="text-left sm:text-right text-xs text-slate-600 space-y-0.5">
-                                <p><strong class="text-slate-800">Empleador/a:</strong> <span id="recibo-employer">-</span></p>
-                                <p><strong class="text-slate-800">Trabajador/a:</strong> <span id="recibo-employee">-</span></p>
-                                <p><strong class="text-slate-800">Categoría:</strong> <span id="recibo-category">-</span></p>
-                            </div>
-                        </div>
-
-                        <!-- Tarjetas resumen de horas y compensación -->
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                                <span class="text-slate-500 block">Valor Hora Base</span>
-                                <strong class="text-sm font-bold text-slate-800" id="recibo-hourly-rate">$0</strong>
-                            </div>
-                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                                <span class="text-slate-500 block">Antigüedad (<span id="recibo-seniority-years">0</span> años)</span>
-                                <strong class="text-sm font-bold text-slate-800" id="recibo-seniority-pct">0%</strong>
-                            </div>
-                            <div class="bg-purple-50 p-3 rounded-xl border border-purple-200">
-                                <span class="text-purple-700 block">Horas Compensadas</span>
-                                <strong class="text-sm font-bold text-purple-900" id="recibo-compensated-hours">0 / 0 hs</strong>
-                            </div>
-                            <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
-                                <span class="text-amber-700 block">Pendientes Compensar</span>
-                                <strong class="text-sm font-bold text-amber-900" id="recibo-pending-comp-hours">0 hs</strong>
-                            </div>
-                        </div>
-
-                        <!-- Tabla de conceptos -->
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-sm border-collapse">
-                                <thead>
-                                    <tr class="border-b-2 border-slate-200 text-xs uppercase text-slate-500">
-                                        <th class="py-2.5 text-left font-semibold">Concepto</th>
-                                        <th class="py-2.5 text-right font-semibold">Cantidad / Base</th>
-                                        <th class="py-2.5 text-right font-semibold">Importe</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="recibo-concepts-tbody" class="divide-y divide-slate-100">
-                                    <!-- Se completa dinámicamente -->
-                                </tbody>
-                                <tfoot>
-                                    <tr class="border-t-2 border-slate-300 bg-slate-50 font-bold text-base">
-                                        <td colspan="2" class="py-3 px-3 text-slate-800">NETO A COBRAR</td>
-                                        <td class="py-3 px-3 text-right text-brand-700 text-lg" id="recibo-net-total">$0</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-
-                        <div id="recibo-notes-display" class="hidden text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
-
-                        <div class="grid grid-cols-2 gap-8 pt-8 text-center text-xs text-slate-500">
-                            <div class="border-t border-slate-300 pt-2">Firma del Empleador/a</div>
-                            <div class="border-t border-slate-300 pt-2">Firma del Trabajador/a</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ===================================================================== -->
-        <!-- VISTA 3: AGUINALDO (SAC - SUELDO ANUAL COMPLEMENTARIO)                -->
-        <!-- ===================================================================== -->
-        <section id="view-aguinaldo" class="hidden space-y-6">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- Panel de Parámetros del SAC (4 cols) -->
-                <div class="lg:col-span-4 space-y-4">
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <i data-lucide="gift" class="w-5 h-5 text-brand-600"></i>
-                            <span>Cálculo de Aguinaldo (SAC)</span>
-                        </h2>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label for="sac-year" class="block text-xs font-semibold text-slate-700 mb-1">Año</label>
-                                <input type="number" id="sac-year" min="2020" max="2035" value="2026" onchange="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                            </div>
-                            <div>
-                                <label for="sac-semester" class="block text-xs font-semibold text-slate-700 mb-1">Semestre</label>
-                                <select id="sac-semester" onchange="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-none">
-                                    <option value="1">1° Semestre (Ene–Jun)</option>
-                                    <option value="2">2° Semestre (Jul–Dic)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label for="sac-worked-months" class="block text-xs font-semibold text-slate-700 mb-1">Meses trabajados en el semestre (1 a 6)</label>
-                            <input type="number" id="sac-worked-months" step="0.5" min="0.5" max="6" value="6" oninput="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                            <p class="text-[11px] text-slate-400 mt-1">Si trabajó el semestre completo, dejar en 6 (50% del mejor sueldo).</p>
-                        </div>
-
-                        <div class="flex items-center gap-2 pt-1">
-                            <input type="checkbox" id="sac-include-viatico" onchange="renderAguinaldoView()" class="rounded text-brand-600 focus:ring-brand-500">
-                            <label for="sac-include-viatico" class="text-xs font-medium text-slate-700">Incluir viático en la base de cálculo</label>
-                        </div>
-
-                        <div>
-                            <label for="sac-manual-best" class="block text-xs font-semibold text-slate-700 mb-1">Mejor remuneración manual (opcional $)</label>
-                            <input type="number" id="sac-manual-best" step="100" min="0" placeholder="Dejar vacío para usar automático" oninput="renderAguinaldoView()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Detalle Semestral y Resultado del SAC (8 cols) -->
-                <div class="lg:col-span-8 space-y-4">
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                            <div>
-                                <h3 class="text-lg font-bold text-slate-800" id="sac-title">Resumen Semestral SAC</h3>
-                                <p class="text-xs text-slate-500">50% de la mayor remuneración mensual devengada en el semestre (Ley 26.844)</p>
-                            </div>
-                            <div class="bg-brand-50 border border-brand-200 px-4 py-2.5 rounded-2xl text-right">
-                                <span class="text-[11px] font-bold uppercase text-brand-700 block">Aguinaldo a Pagar</span>
-                                <span class="text-2xl font-bold text-brand-800" id="sac-total-amount">$0</span>
-                            </div>
-                        </div>
-
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-sm border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-                                        <th class="py-2.5 px-3 text-left font-semibold">Mes</th>
-                                        <th class="py-2.5 px-3 text-right font-semibold">Hs Normales</th>
-                                        <th class="py-2.5 px-3 text-right font-semibold">Hs Ext / 100%</th>
-                                        <th class="py-2.5 px-3 text-right font-semibold">Remunerativo</th>
-                                        <th class="py-2.5 px-3 text-right font-semibold">Con Viático</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="sac-months-tbody" class="divide-y divide-slate-100">
-                                    <!-- Se completa dinámicamente -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ===================================================================== -->
-        <!-- VISTA 4: INFORMES Y ESTADÍSTICAS                                      -->
-        <!-- ===================================================================== -->
-        <section id="view-informes" class="hidden space-y-6">
-            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-800">Informe Mensual de Horas y Compensaciones</h2>
-                        <p class="text-xs text-slate-500">Desglose completo de horas normales, horas al 50%, horas al 100% (Sáb/Dom y Feriados) y compensaciones</p>
-                    </div>
-                    <button onclick="exportMonthCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2 self-start sm:self-center">
-                        <i data-lucide="download" class="w-4 h-4"></i>
-                        <span>Exportar CSV del Mes</span>
-                    </button>
-                </div>
-
-                <div id="informes-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <!-- Se completa dinámicamente -->
-                </div>
-            </div>
-        </section>
-
-        <!-- ===================================================================== -->
-        <!-- VISTA 5: CONFIGURACIÓN GENERAL Y ESCALA SALARIAL                      -->
-        <!-- ===================================================================== -->
-        <section id="view-configuracion" class="hidden space-y-6">
-            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-3xl space-y-5">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-800">Parámetros Salariales y Datos</h2>
-                        <p class="text-xs text-slate-500">Se guardan en la base de datos compartida en la nube</p>
-                    </div>
-                    <button type="button" onclick="openCloudConfigModal()" class="text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-2 rounded-xl">
-                        Configurar Proyecto Firebase
-                    </button>
-                </div>
-
-                <form onsubmit="handleSaveSettings(event)" class="space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="cfg-employer" class="block text-xs font-semibold text-slate-700 mb-1">Nombre Empleador/a</label>
-                            <input type="text" id="cfg-employer" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-                        <div>
-                            <label for="cfg-employee" class="block text-xs font-semibold text-slate-700 mb-1">Nombre Trabajador/a</label>
-                            <input type="text" id="cfg-employee" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                            <label for="cfg-hourly-rate" class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora Base ($)</label>
-                            <input type="number" id="cfg-hourly-rate" step="10" min="0" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-                        <div>
-                            <label for="cfg-seniority" class="block text-xs font-semibold text-slate-700 mb-1">Años de Antigüedad (1%/año)</label>
-                            <input type="number" id="cfg-seniority" step="1" min="0" max="40" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-                        <div>
-                            <label for="cfg-default-viatico" class="block text-xs font-semibold text-slate-700 mb-1">Viático Mensual Base ($)</label>
-                            <input type="number" id="cfg-default-viatico" step="100" min="0" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="cfg-category" class="block text-xs font-semibold text-slate-700 mb-1">Categoría Convenio</label>
-                        <input type="text" id="cfg-category" value="4ta Categoría - Asistencia y Cuidado de Personas (Con retiro)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
-                    </div>
-
-                    <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
-                        <i data-lucide="save" class="w-4 h-4"></i>
-                        <span>Guardar Configuración</span>
-                    </button>
-                </form>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- ===================================================================== -->
-    <!-- MODAL RECORDATORIO RÁPIDO HOY                                         -->
-    <!-- ===================================================================== -->
-    <div id="quick-checkin-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
-                    <i data-lucide="bell-ring" class="w-5 h-5 text-amber-500"></i>
-                    <span>Carga Rápida de Hoy</span>
+    <!-- MODAL CONFIGURACIÓN DE FIREBASE -->
+    <div id="cloud-config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="database" class="w-5 h-5 text-brand-600"></i>
+                    Configuración de Base de Datos (Firebase)
                 </h3>
-                <button onclick="closeQuickCheckinModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                <button type="button" onclick="closeCloudConfigModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <p class="text-xs text-slate-600" id="quick-checkin-date-label">Fecha de hoy</p>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="quickSaveToday('normal', '08:00', '13:00')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 p-3 rounded-xl text-xs font-bold text-left">
-                    Jornada Normal<br><span class="font-normal text-[11px]">08:00 a 13:00 (5 hs)</span>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Ya viene preconfigurado con tu proyecto <strong>ninera-pro</strong>. Si necesitás cambiar de proyecto, pegá abajo el objeto <code>firebaseConfig</code> de tu Web App.
+            </p>
+            <textarea id="firebase-config-input" rows="8" class="w-full font-mono text-xs border border-slate-300 rounded-2xl p-3.5 bg-slate-50 focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+            <p id="cloud-config-error" class="hidden text-xs font-semibold text-rose-600"></p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="resetDefaultFirebaseConfig()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                    Restaurar ninera-pro
                 </button>
-                <button type="button" onclick="quickSaveToday('normal', '08:00', '14:00')" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 p-3 rounded-xl text-xs font-bold text-left">
-                    Con 1 Hora Extra<br><span class="font-normal text-[11px]">08:00 a 14:00 (6 hs)</span>
-                </button>
-                <button type="button" onclick="quickSaveToday('compensar', '', '')" class="bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 p-3 rounded-xl text-xs font-bold text-left">
-                    No trabajó (Compensa)<br><span class="font-normal text-[11px]">Suma 5 hs a compensar</span>
-                </button>
-                <button type="button" onclick="quickSaveToday('finde', '09:00', '14:00')" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 p-3 rounded-xl text-xs font-bold text-left">
-                    Sábado / Domingo<br><span class="font-normal text-[11px]">09:00 a 14:00 (100%)</span>
+                <button type="button" onclick="saveCustomFirebaseConfig()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow">
+                    Guardar y Conectar BD
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL IMPORTAR ARCHIVO EXCEL / CSV                                    -->
-    <!-- ===================================================================== -->
-    <div id="import-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
-                    <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i>
-                    <span>Importar Jornadas desde Excel / CSV</span>
-                </h3>
-                <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <p class="text-xs text-slate-600">Selecciona un archivo <strong>.xlsx</strong>, <strong>.xls</strong> o <strong>.csv</strong> con columnas como <code>Fecha</code>, <code>Entrada</code>, <code>Salida</code>, <code>Tipo</code>, <code>Notas</code>. No borra los registros existentes.</p>
-            <input type="file" id="import-file-input" accept=".xlsx,.xls,.csv" class="w-full text-xs border border-slate-300 rounded-xl p-2.5 bg-slate-50">
-            <div id="import-status-msg" class="hidden text-xs p-3 rounded-xl"></div>
-            <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="closeImportModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs">Cerrar</button>
-                <button type="button" onclick="processImportedFile()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow">Importar Registros</button>
-            </div>
-        </div>
-    </div>
+    <!-- TOAST DE NOTIFICACIÓN -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl border border-slate-700"></div>
 
-    <!-- Toast de Notificación Flotante -->
-    <div id="toast-notification" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2 no-print">
-        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-        <span id="toast-message">Guardado correctamente</span>
-    </div>
+    <!-- RESPALDO SÍNCRONO DE SUBMIT DE LOGIN -->
+    <script>
+        document.getElementById('login-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (typeof window.handleLoginSubmit === 'function') {
+                window.handleLoginSubmit(e);
+            } else {
+                var errEl = document.getElementById('login-error-msg');
+                if (errEl) {
+                    errEl.textContent = 'Conectando con Firebase... Esperá un instante y volvé a tocar "Iniciar Sesión".';
+                    errEl.classList.remove('hidden');
+                }
+            }
+        });
+    </script>
 
-    <!-- ===================================================================== -->
-    <!-- LÓGICA DE APLICACIÓN + FIREBASE CLOUD FIRESTORE (COMPARTIDO)          -->
-    <!-- ===================================================================== -->
+    <!-- LÓGICA PRINCIPAL CON FIREBASE AUTH + FIRESTORE COMPARTIDO -->
     <script type="module">
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Configuración Firebase por defecto del proyecto ninera-pro
+        // Configuración predeterminada del proyecto ninera-pro
         const DEFAULT_FIREBASE_CONFIG = {
             apiKey: "AIzaSyDtrxbRO4m0SdobPZuhP4WOKfvtOC9nFvw",
             authDomain: "ninera-pro.firebaseapp.com",
@@ -791,963 +597,212 @@
             measurementId: "G-R6RPRN5H56"
         };
 
-        const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'ninera-pro-app';
-        const CONFIG_STORAGE_KEY = 'ninerapro_custom_firebase_config';
+        const APP_NAMESPACE = 'ninera-pro-app';
+        const DAILY_NORMAL_CAP = 5; // 5 horas diarias normales
 
-        let firebaseApp = null;
+        let activeFirebaseConfig = { ...DEFAULT_FIREBASE_CONFIG };
+        let app = null;
         let auth = null;
         let db = null;
         let currentUser = null;
         let unsubWorklogs = null;
-        let unsubSettings = null;
         let unsubPayrolls = null;
+        let unsubSettings = null;
 
-        // Estado en memoria sincronizado con Firestore (mantiene intactas las colecciones existentes)
+        const now = new Date();
+        const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
         const state = {
-            selectedMonth: getTodayISO().slice(0, 7),
-            worklogs: [],
-            payrolls: {},
+            selectedMonth: currentMonthStr,
+            activeTab: 'registro',
+            worklogs: {}, // { id: { id, date, type, startTime, endTime, hours, compHours, notes } }
+            payrolls: {}, // { 'YYYY-MM': { hourlyRate, viaticos, seniorityYears, bonus } }
             settings: {
-                employerName: 'Familia Empleadora',
-                employeeName: 'Niñera',
-                hourlyRate: 3500,
-                seniorityYears: 0,
-                defaultViatico: 40000,
-                category: '4ta Categoría - Asistencia y Cuidado de Personas (Con retiro)'
+                workerName: '',
+                employerName: '',
+                defaultHourlyRate: 3500,
+                defaultViaticos: 0,
+                seniorityYears: 0
             }
         };
 
-        // Utilidades de fechas y formato
-        function getTodayISO() {
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const d = String(now.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
+        // Utilidades de formato
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 }).format(Number(val) || 0);
         }
 
-        function isWeekendISO(dateStr) {
-            if (!dateStr) return false;
+        function formatHours(val) {
+            const n = Math.round((Number(val) || 0) * 100) / 100;
+            return `${n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)} hs`;
+        }
+
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            box.textContent = msg;
+            box.className = `fixed bottom-5 right-5 z-50 max-w-sm text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl border transition ${
+                isError ? 'bg-rose-900 text-white border-rose-700' : 'bg-slate-900 text-white border-slate-700'
+            }`;
+            box.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3800);
+        }
+
+        function parseLocalDate(dateStr) {
             const [y, m, d] = dateStr.split('-').map(Number);
-            const dt = new Date(y, m - 1, d);
-            const day = dt.getDay(); // 0 = Dom, 6 = Sáb
+            return new Date(y, m - 1, d);
+        }
+
+        function isWeekendDate(dateStr) {
+            if (!dateStr) return false;
+            const day = parseLocalDate(dateStr).getDay(); // 0 = Dom, 6 = Sáb
             return day === 0 || day === 6;
         }
 
-        function getWeekdayShort(dateStr) {
-            const [y, m, d] = dateStr.split('-').map(Number);
-            const dt = new Date(y, m - 1, d);
-            return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][dt.getDay()];
-        }
-
-        function formatCurrency(val) {
-            return new Intl.NumberFormat('es-AR', {
-                style: 'currency',
-                currency: 'ARS',
-                maximumFractionDigits: 0
-            }).format(val || 0);
-        }
-
-        function parseTimeDiffHours(startStr, endStr) {
-            if (!startStr || !endStr) return 0;
-            const [sh, sm] = startStr.split(':').map(Number);
-            const [eh, em] = endStr.split(':').map(Number);
-            let mins = (eh * 60 + em) - (sh * 60 + sm);
-            if (mins < 0) mins += 24 * 60;
-            return Math.round((mins / 60) * 100) / 100;
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast-notification');
-            const msgEl = document.getElementById('toast-message');
-            if (!toast || !msgEl) return;
-            msgEl.textContent = msg;
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
-        }
-
-        function setDbStatus(text, colorClass) {
-            const dot = document.getElementById('db-status-dot');
-            const label = document.getElementById('db-status-text');
-            if (label) label.textContent = text;
-            if (dot) {
-                dot.className = `w-2 h-2 rounded-full ${colorClass}`;
-            }
-        }
-
-        // Inicialización de Firebase con soporte para configuración personalizada
-        function getActiveFirebaseConfig() {
-            try {
-                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                    return JSON.parse(__firebase_config);
-                }
-                const saved = localStorage.getItem(CONFIG_STORAGE_KEY);
-                if (saved) return JSON.parse(saved);
-            } catch (e) {
-                console.warn('Config fallback:', e);
-            }
-            return DEFAULT_FIREBASE_CONFIG;
-        }
-
-        function initFirebase() {
-            try {
-                const cfg = getActiveFirebaseConfig();
-                firebaseApp = getApps().length ? getApps()[0] : initializeApp(cfg);
-                auth = getAuth(firebaseApp);
-                db = getFirestore(firebaseApp);
-
-                const bannerLabel = document.getElementById('login-auth-mode-label');
-                if (bannerLabel) bannerLabel.textContent = `Cloud Firestore (${cfg.projectId})`;
-
-                onAuthStateChanged(auth, (user) => {
-                    currentUser = user;
-                    const loginScreen = document.getElementById('login-screen');
-                    if (user) {
-                        if (loginScreen) loginScreen.classList.add('hidden');
-                        const userLabel = document.getElementById('header-user-label');
-                        if (userLabel) userLabel.textContent = user.email ? user.email.split('@')[0] : 'Salir';
-                        setDbStatus('Sincronizado (Nube)', 'bg-emerald-500');
-                        attachSharedFirestoreListeners();
-                    } else {
-                        if (loginScreen) loginScreen.classList.remove('hidden');
-                        setDbStatus('Sin sesión', 'bg-amber-400');
-                        detachFirestoreListeners();
-                    }
-                });
-            } catch (err) {
-                console.error('Error initFirebase:', err);
-                setDbStatus('Error de conexión BD', 'bg-rose-500');
-            }
-        }
-
-        function detachFirestoreListeners() {
-            if (unsubWorklogs) { unsubWorklogs(); unsubWorklogs = null; }
-            if (unsubSettings) { unsubSettings(); unsubSettings = null; }
-            if (unsubPayrolls) { unsubPayrolls(); unsubPayrolls = null; }
+        function getDayNameEs(dateStr) {
+            const names = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+            return names[parseLocalDate(dateStr).getDay()];
         }
 
         // Rutas compartidas en Firestore (no modifica ni borra datos existentes)
-        function attachSharedFirestoreListeners() {
-            if (!db || !currentUser) return;
-            detachFirestoreListeners();
-
-            const worklogsCol = collection(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs');
-            unsubWorklogs = onSnapshot(worklogsCol, (snap) => {
-                const list = [];
-                snap.forEach((docSnap) => {
-                    list.push({ id: docSnap.id, ...docSnap.data() });
-                });
-                list.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-                state.worklogs = list;
-                recalculateAndRenderAll();
-            }, (err) => {
-                console.error('Error escuchando worklogs:', err);
-                setDbStatus('Error lectura BD', 'bg-rose-500');
-            });
-
-            const settingsDoc = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'config', 'general');
-            unsubSettings = onSnapshot(settingsDoc, (docSnap) => {
-                if (docSnap.exists()) {
-                    state.settings = { ...state.settings, ...docSnap.data() };
-                    populateSettingsForm();
-                    recalculateAndRenderAll();
-                }
-            }, (err) => {
-                console.error('Error escuchando settings:', err);
-            });
-
-            const payrollsCol = collection(db, 'artifacts', APP_ID, 'shared', 'workspace', 'payrolls');
-            unsubPayrolls = onSnapshot(payrollsCol, (snap) => {
-                const map = {};
-                snap.forEach((docSnap) => {
-                    map[docSnap.id] = docSnap.data();
-                });
-                state.payrolls = map;
-                loadPayrollForSelectedMonth();
-                recalculateAndRenderAll();
-            }, (err) => {
-                console.error('Error escuchando payrolls:', err);
-            });
+        function sharedWorklogsCol() {
+            return collection(db, 'artifacts', APP_NAMESPACE, 'shared', 'workspace', 'worklogs');
+        }
+        function sharedPayrollsCol() {
+            return collection(db, 'artifacts', APP_NAMESPACE, 'shared', 'workspace', 'payrolls');
+        }
+        function sharedSettingsDoc() {
+            return doc(db, 'artifacts', APP_NAMESPACE, 'shared', 'workspace', 'settings', 'general');
         }
 
-        // =====================================================================
-        // MOTOR DE CÁLCULO CON SÁB/DOM AL 100% Y COMPENSACIÓN DE HORAS
-        // =====================================================================
-        function getEffectiveHourlyRate(monthStr = state.selectedMonth, customBaseRate = null) {
-            const savedPayroll = state.payrolls[monthStr];
-            const base = customBaseRate !== null
-                ? Number(customBaseRate)
-                : (savedPayroll && savedPayroll.hourlyRate !== undefined && savedPayroll.hourlyRate !== null
-                    ? Number(savedPayroll.hourlyRate)
-                    : (Number(state.settings.hourlyRate) || 0));
-            const years = Number(state.settings.seniorityYears) || 0;
-            return base * (1 + years * 0.01);
-        }
+        // Inicialización de Firebase
+        function initFirebase() {
+            const pill = document.getElementById('cloud-status-pill');
+            const projLabel = document.getElementById('login-project-id');
+            if (projLabel) projLabel.textContent = activeFirebaseConfig.projectId || 'ninera-pro';
 
-        /**
-         * Calcula el detalle cronológico de un mes:
-         * - Días tipo 'compensar': suman horas al banco "a compensar" (por defecto 5 hs).
-         * - Sábado o Domingo trabajado (o tipo 'finde' / 'feriado_trabajado'):
-         *   todas las horas trabajadas van al 100% (1 hora trabajada = 2 horas equivalentes).
-         * - Días hábiles normales post-compensación: si superan 5 hs/día, el excedente
-         *   absorbe primero las horas pendientes a compensar (pasando a contarse como normales).
-         *   Una vez cubierto el saldo pendiente, el resto del excedente vuelve a ser extra al 50%.
-         */
-        function computeMonthBreakdown(monthStr, customViatico = null, customBaseRate = null) {
-            const effectiveRate = getEffectiveHourlyRate(monthStr, customBaseRate);
-            const monthLogs = state.worklogs
-                .filter((w) => (w.date || '').startsWith(monthStr))
-                .slice()
-                .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
-            let totalNormalHours = 0;
-            let totalExtra50Hours = 0;
-            let totalDouble100Hours = 0;
-            let totalCompensateAdded = 0;
-            let totalCompensateAbsorbed = 0;
-            let pendingCompensatePool = 0;
-            let totalRemunerativeAmount = 0;
-
-            const enrichedLogs = monthLogs.map((log) => {
-                const weekend = isWeekendISO(log.date);
-                const effectiveType = (log.type === 'normal' && weekend) ? 'finde' : (log.type || 'normal');
-                const rawWorked = parseTimeDiffHours(log.startTime, log.endTime);
-
-                let dayNormal = 0;
-                let dayExtra50 = 0;
-                let dayDouble100 = 0;
-                let dayCompensateAdded = 0;
-                let dayCompensateAbsorbed = 0;
-
-                if (effectiveType === 'compensar') {
-                    dayCompensateAdded = Number(log.compensateHours) > 0 ? Number(log.compensateHours) : 5;
-                    pendingCompensatePool += dayCompensateAdded;
-                    totalCompensateAdded += dayCompensateAdded;
-                } else if (effectiveType === 'finde' || effectiveType === 'feriado_trabajado') {
-                    // Sábado, Domingo o Feriado Trabajado: 100% de recargo (1h = 2hs)
-                    dayDouble100 = rawWorked;
-                    totalDouble100Hours += dayDouble100;
-                } else if (effectiveType === 'feriado_no_trabajado' || effectiveType === 'vacaciones' || effectiveType === 'licencia_paga') {
-                    dayNormal = 5;
-                    totalNormalHours += dayNormal;
-                } else if (effectiveType === 'ausencia_sin_goce') {
-                    dayNormal = 0;
+            try {
+                const existingApps = getApps();
+                if (existingApps.length > 0) {
+                    app = existingApps[0];
                 } else {
-                    // Día hábil normal (base 5 hs)
-                    if (rawWorked <= 5) {
-                        dayNormal = rawWorked;
+                    app = initializeApp(activeFirebaseConfig);
+                }
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (pill) {
+                    pill.className = 'mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Firebase listo · Ingresá tu usuario</span>';
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user) {
+                        document.getElementById('login-screen').classList.add('hidden');
+                        document.getElementById('app-shell').classList.remove('hidden');
+                        document.getElementById('current-user-email').textContent = user.email || 'Usuario conectado';
+                        attachRealtimeListeners();
                     } else {
-                        dayNormal = 5;
-                        const surplus = rawWorked - 5;
-                        // Absorber primero horas pendientes a compensar del mes
-                        const absorbed = Math.min(surplus, pendingCompensatePool);
-                        dayNormal += absorbed;
-                        dayCompensateAbsorbed = absorbed;
-                        pendingCompensatePool -= absorbed;
-                        totalCompensateAbsorbed += absorbed;
-
-                        const remainingExtra = surplus - absorbed;
-                        dayExtra50 = remainingExtra;
+                        detachRealtimeListeners();
+                        document.getElementById('app-shell').classList.add('hidden');
+                        document.getElementById('login-screen').classList.remove('hidden');
                     }
-                    totalNormalHours += dayNormal;
-                    totalExtra50Hours += dayExtra50;
-                }
-
-                const dayAmount =
-                    (dayNormal * effectiveRate) +
-                    (dayExtra50 * effectiveRate * 1.5) +
-                    (dayDouble100 * effectiveRate * 2);
-
-                totalRemunerativeAmount += dayAmount;
-
-                return {
-                    ...log,
-                    effectiveType,
-                    rawWorked,
-                    dayNormal,
-                    dayExtra50,
-                    dayDouble100,
-                    dayCompensateAdded,
-                    dayCompensateAbsorbed,
-                    dayAmount
-                };
-            });
-
-            const savedPayroll = state.payrolls[monthStr];
-            const viatico = customViatico !== null
-                ? Number(customViatico)
-                : (savedPayroll && savedPayroll.viatico !== undefined
-                    ? Number(savedPayroll.viatico)
-                    : (Number(state.settings.defaultViatico) || 0));
-
-            const grossTotal = totalRemunerativeAmount + viatico;
-
-            return {
-                monthStr,
-                effectiveRate,
-                enrichedLogs,
-                totalNormalHours,
-                totalExtra50Hours,
-                totalDouble100Hours,
-                totalCompensateAdded,
-                totalCompensateAbsorbed,
-                pendingCompensatePool,
-                totalRemunerativeAmount,
-                viatico,
-                grossTotal
-            };
-        }
-
-        // =====================================================================
-        // RENDERIZADO DE INTERFAZ
-        // =====================================================================
-        function recalculateAndRenderAll() {
-            const viaticoInput = document.getElementById('liq-viatico');
-            const hourlyRateInput = document.getElementById('liq-hourly-rate');
-            const customViatico = viaticoInput ? Number(viaticoInput.value || 0) : null;
-            const customBaseRate = hourlyRateInput && hourlyRateInput.value !== '' ? Number(hourlyRateInput.value) : null;
-            const summary = computeMonthBreakdown(state.selectedMonth, customViatico, customBaseRate);
-
-            // Actualizar KPIs superiores
-            const kpiNorm = document.getElementById('kpi-normal-hours');
-            const kpiExtra = document.getElementById('kpi-extra-hours');
-            const kpiSpec = document.getElementById('kpi-special-days');
-            const kpiGross = document.getElementById('kpi-estimated-gross');
-
-            if (kpiNorm) kpiNorm.textContent = `${summary.totalNormalHours.toFixed(1)} hs`;
-            if (kpiExtra) kpiExtra.textContent = `${(summary.totalExtra50Hours + summary.totalDouble100Hours).toFixed(1)} hs`;
-            if (kpiSpec) kpiSpec.textContent = `${summary.pendingCompensatePool.toFixed(1)} hs pend.`;
-            if (kpiGross) kpiGross.textContent = formatCurrency(summary.grossTotal);
-
-            renderCalendar(summary);
-            renderWorklogsTable(summary);
-            renderPayrollReceipt(summary);
-            renderAguinaldoView();
-            renderInformesView(summary);
-            updateLiveHoursPreview();
-            if (window.lucide) window.lucide.createIcons();
-        }
-
-        function renderCalendar(summary) {
-            const grid = document.getElementById('month-calendar-grid');
-            if (!grid) return;
-            grid.innerHTML = '';
-
-            const [year, month] = state.selectedMonth.split('-').map(Number);
-            const firstDay = new Date(year, month - 1, 1);
-            const daysInMonth = new Date(year, month, 0).getDate();
-            // Lunes = 0 ... Domingo = 6
-            const startOffset = (firstDay.getDay() + 6) % 7;
-
-            for (let i = 0; i < startOffset; i++) {
-                const empty = document.createElement('div');
-                empty.className = 'h-10 rounded-xl bg-slate-50/50';
-                grid.appendChild(empty);
-            }
-
-            const logsByDate = {};
-            summary.enrichedLogs.forEach((l) => {
-                logsByDate[l.date] = l;
-            });
-
-            for (let d = 1; d <= daysInMonth; d++) {
-                const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const log = logsByDate[dateStr];
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.onclick = () => selectCalendarDate(dateStr);
-
-                let badgeClass = 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
-                if (log) {
-                    if (log.effectiveType === 'compensar') {
-                        badgeClass = 'bg-purple-100 hover:bg-purple-200 text-purple-900 border-purple-300 font-bold';
-                    } else if (log.effectiveType === 'finde' || log.effectiveType === 'feriado_trabajado') {
-                        badgeClass = 'bg-rose-100 hover:bg-rose-200 text-rose-900 border-rose-300 font-bold';
-                    } else if (log.dayExtra50 > 0) {
-                        badgeClass = 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300 font-bold';
-                    } else if (['vacaciones', 'feriado_no_trabajado', 'licencia_paga'].includes(log.effectiveType)) {
-                        badgeClass = 'bg-sky-100 hover:bg-sky-200 text-sky-900 border-sky-300 font-bold';
-                    } else {
-                        badgeClass = 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300 font-bold';
-                    }
-                }
-
-                btn.className = `h-10 rounded-xl border text-xs flex flex-col items-center justify-center transition ${badgeClass}`;
-                btn.innerHTML = `<span>${d}</span>`;
-                grid.appendChild(btn);
-            }
-        }
-
-        function renderWorklogsTable(summary) {
-            const emptyState = document.getElementById('worklogs-empty-state');
-            const table = document.getElementById('worklogs-table');
-            const tbody = document.getElementById('worklogs-tbody');
-            const badge = document.getElementById('logs-count-badge');
-
-            if (badge) badge.textContent = `${summary.enrichedLogs.length} registros`;
-            if (!tbody || !table || !emptyState) return;
-
-            if (summary.enrichedLogs.length === 0) {
-                emptyState.classList.remove('hidden');
-                table.classList.add('hidden');
-                return;
-            }
-
-            emptyState.classList.add('hidden');
-            table.classList.remove('hidden');
-            tbody.innerHTML = '';
-
-            const typeLabels = {
-                normal: 'Normal',
-                finde: 'Sáb/Dom (100%)',
-                compensar: 'A Compensar',
-                feriado_trabajado: 'Feriado Trab. (100%)',
-                feriado_no_trabajado: 'Feriado No Trab.',
-                vacaciones: 'Vacaciones',
-                licencia_paga: 'Licencia Paga',
-                ausencia_sin_goce: 'Ausencia Sin Goce'
-            };
-
-            summary.enrichedLogs.forEach((log) => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/80 transition';
-
-                const scheduleText = log.effectiveType === 'compensar'
-                    ? `Acumula ${log.dayCompensateAdded} hs a compensar`
-                    : (log.startTime && log.endTime ? `${log.startTime} - ${log.endTime}` : 'Jornada completa');
-
-                const absorbedTag = log.dayCompensateAbsorbed > 0
-                    ? `<span class="block text-[10px] text-purple-700 font-semibold">Incluye ${log.dayCompensateAbsorbed.toFixed(1)}h compensadas</span>`
-                    : '';
-
-                const extraCell = log.dayDouble100 > 0
-                    ? `<span class="text-rose-700 font-semibold">${log.dayDouble100.toFixed(1)}h (100%)</span>`
-                    : (log.dayExtra50 > 0 ? `<span class="text-amber-700 font-semibold">${log.dayExtra50.toFixed(1)}h (50%)</span>` : '-');
-
-                tr.innerHTML = `
-                    <td class="py-3 px-4 whitespace-nowrap">
-                        <div class="font-semibold text-slate-800">${log.date}</div>
-                        <div class="text-[11px] text-slate-400">${getWeekdayShort(log.date)}</div>
-                    </td>
-                    <td class="py-3 px-4">
-                        <span class="text-xs font-bold text-slate-700">${typeLabels[log.effectiveType] || log.effectiveType}</span>
-                        <span class="block text-[11px] text-slate-500">${scheduleText}</span>
-                        ${absorbedTag}
-                        ${log.notes ? `<span class="block text-[11px] text-slate-400 italic">${log.notes}</span>` : ''}
-                    </td>
-                    <td class="py-3 px-4 text-right font-medium text-slate-700">${log.dayNormal > 0 ? `${log.dayNormal.toFixed(1)}h` : '-'}</td>
-                    <td class="py-3 px-4 text-right">${extraCell}</td>
-                    <td class="py-3 px-4 text-right font-bold text-slate-800">${formatCurrency(log.dayAmount)}</td>
-                    <td class="py-3 px-4 text-center whitespace-nowrap">
-                        <button type="button" onclick="editWorklog('${log.id}')" class="text-brand-600 hover:bg-brand-50 p-1.5 rounded-lg" title="Editar">
-                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                        <button type="button" onclick="deleteWorklog('${log.id}')" class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg" title="Eliminar">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function renderPayrollReceipt(summary) {
-            const periodEl = document.getElementById('recibo-period-label');
-            const empEl = document.getElementById('recibo-employer');
-            const workEl = document.getElementById('recibo-employee');
-            const catEl = document.getElementById('recibo-category');
-            const rateEl = document.getElementById('recibo-hourly-rate');
-            const senYearsEl = document.getElementById('recibo-seniority-years');
-            const senPctEl = document.getElementById('recibo-seniority-pct');
-            const compEl = document.getElementById('recibo-compensated-hours');
-            const pendEl = document.getElementById('recibo-pending-comp-hours');
-            const tbody = document.getElementById('recibo-concepts-tbody');
-            const netEl = document.getElementById('recibo-net-total');
-            const notesDisp = document.getElementById('recibo-notes-display');
-
-            if (periodEl) periodEl.textContent = `Período: ${state.selectedMonth}`;
-            if (empEl) empEl.textContent = state.settings.employerName || '-';
-            if (workEl) workEl.textContent = state.settings.employeeName || '-';
-            if (catEl) catEl.textContent = state.settings.category || '-';
-
-            const hourlyRateInput = document.getElementById('liq-hourly-rate');
-            const baseRate = hourlyRateInput && hourlyRateInput.value !== ''
-                ? Number(hourlyRateInput.value)
-                : Number(state.settings.hourlyRate || 0);
-            const years = Number(state.settings.seniorityYears || 0);
-
-            if (rateEl) rateEl.textContent = `${formatCurrency(baseRate)} (c/ant: ${formatCurrency(summary.effectiveRate)})`;
-            if (senYearsEl) senYearsEl.textContent = years;
-            if (senPctEl) senPctEl.textContent = `${years}%`;
-            if (compEl) compEl.textContent = `${summary.totalCompensateAbsorbed.toFixed(1)} / ${summary.totalCompensateAdded.toFixed(1)} hs`;
-            if (pendEl) pendEl.textContent = `${summary.pendingCompensatePool.toFixed(1)} hs`;
-
-            const deductions = Number(document.getElementById('liq-deductions')?.value || 0);
-            const notes = document.getElementById('liq-notes')?.value.trim() || '';
-
-            if (tbody) {
-                const normalAmount = summary.totalNormalHours * summary.effectiveRate;
-                const extra50Amount = summary.totalExtra50Hours * summary.effectiveRate * 1.5;
-                const double100Amount = summary.totalDouble100Hours * summary.effectiveRate * 2;
-
-                tbody.innerHTML = `
-                    <tr>
-                        <td class="py-2.5 text-slate-700">Horas Normales (incluye feriados/vacaciones y compensadas)</td>
-                        <td class="py-2.5 text-right text-slate-600">${summary.totalNormalHours.toFixed(2)} hs</td>
-                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(normalAmount)}</td>
-                    </tr>
-                    <tr>
-                        <td class="py-2.5 text-slate-700">Horas Extras al 50%</td>
-                        <td class="py-2.5 text-right text-slate-600">${summary.totalExtra50Hours.toFixed(2)} hs</td>
-                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(extra50Amount)}</td>
-                    </tr>
-                    <tr>
-                        <td class="py-2.5 text-slate-700">Horas Sábados / Domingos / Feriados al 100%</td>
-                        <td class="py-2.5 text-right text-slate-600">${summary.totalDouble100Hours.toFixed(2)} hs</td>
-                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(double100Amount)}</td>
-                    </tr>
-                    <tr>
-                        <td class="py-2.5 text-slate-700">Viático Mensual (No Remunerativo)</td>
-                        <td class="py-2.5 text-right text-slate-600">Mensual</td>
-                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(summary.viatico)}</td>
-                    </tr>
-                    ${deductions > 0 ? `
-                    <tr>
-                        <td class="py-2.5 text-rose-700">Descuentos / Adelantos</td>
-                        <td class="py-2.5 text-right text-rose-600">-</td>
-                        <td class="py-2.5 text-right font-semibold text-rose-700">-${formatCurrency(deductions)}</td>
-                    </tr>` : ''}
-                `;
-            }
-
-            if (netEl) netEl.textContent = formatCurrency(Math.max(0, summary.grossTotal - deductions));
-            if (notesDisp) {
-                if (notes) {
-                    notesDisp.textContent = `Observaciones: ${notes}`;
-                    notesDisp.classList.remove('hidden');
-                } else {
-                    notesDisp.classList.add('hidden');
+                    if (window.lucide) window.lucide.createIcons();
+                });
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                if (pill) {
+                    pill.className = 'mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+                    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>Error BD: ${err.message}</span>`;
                 }
             }
         }
 
-        function renderAguinaldoView() {
-            const year = Number(document.getElementById('sac-year')?.value || new Date().getFullYear());
-            const semester = Number(document.getElementById('sac-semester')?.value || 1);
-            const workedMonths = Number(document.getElementById('sac-worked-months')?.value || 6);
-            const includeViatico = Boolean(document.getElementById('sac-include-viatico')?.checked);
-            const manualBest = Number(document.getElementById('sac-manual-best')?.value || 0);
-
-            const startMonth = semester === 1 ? 1 : 7;
-            const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-
-            const tbody = document.getElementById('sac-months-tbody');
-            const titleEl = document.getElementById('sac-title');
-            const totalEl = document.getElementById('sac-total-amount');
-
-            if (titleEl) titleEl.textContent = `Resumen SAC · ${semester}° Semestre ${year}`;
-
-            let bestSalary = 0;
-            if (tbody) tbody.innerHTML = '';
-
-            for (let i = 0; i < 6; i++) {
-                const mNum = startMonth + i;
-                const mStr = `${year}-${String(mNum).padStart(2, '0')}`;
-                const s = computeMonthBreakdown(mStr);
-                const baseCandidate = includeViatico ? s.grossTotal : s.totalRemunerativeAmount;
-                if (baseCandidate > bestSalary) bestSalary = baseCandidate;
-
-                if (tbody) {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="py-2.5 px-3 font-medium text-slate-800">${monthNames[mNum - 1]} ${year}</td>
-                        <td class="py-2.5 px-3 text-right text-slate-600">${s.totalNormalHours.toFixed(1)} hs</td>
-                        <td class="py-2.5 px-3 text-right text-slate-600">${(s.totalExtra50Hours + s.totalDouble100Hours).toFixed(1)} hs</td>
-                        <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${formatCurrency(s.totalRemunerativeAmount)}</td>
-                        <td class="py-2.5 px-3 text-right text-slate-600">${formatCurrency(s.grossTotal)}</td>
-                    `;
-                    tbody.appendChild(tr);
-                }
-            }
-
-            const effectiveBest = manualBest > 0 ? manualBest : bestSalary;
-            const sacAmount = (effectiveBest * 0.5) * (Math.min(6, Math.max(0, workedMonths)) / 6);
-            if (totalEl) totalEl.textContent = formatCurrency(sacAmount);
+        function detachRealtimeListeners() {
+            if (unsubWorklogs) { unsubWorklogs(); unsubWorklogs = null; }
+            if (unsubPayrolls) { unsubPayrolls(); unsubPayrolls = null; }
+            if (unsubSettings) { unsubSettings(); unsubSettings = null; }
         }
 
-        function renderInformesView(summary) {
-            const container = document.getElementById('informes-summary-cards');
-            if (!container) return;
-            container.innerHTML = `
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                    <span class="text-xs text-slate-500 block">Horas Normales</span>
-                    <strong class="text-xl font-bold text-slate-800">${summary.totalNormalHours.toFixed(2)} hs</strong>
-                </div>
-                <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                    <span class="text-xs text-amber-700 block">Horas Extras (50%)</span>
-                    <strong class="text-xl font-bold text-amber-900">${summary.totalExtra50Hours.toFixed(2)} hs</strong>
-                </div>
-                <div class="bg-rose-50 border border-rose-200 rounded-xl p-4">
-                    <span class="text-xs text-rose-700 block">Sáb/Dom y Feriados (100%)</span>
-                    <strong class="text-xl font-bold text-rose-900">${summary.totalDouble100Hours.toFixed(2)} hs</strong>
-                </div>
-                <div class="bg-purple-50 border border-purple-200 rounded-xl p-4">
-                    <span class="text-xs text-purple-700 block">Saldo a Compensar</span>
-                    <strong class="text-xl font-bold text-purple-900">${summary.pendingCompensatePool.toFixed(2)} hs</strong>
-                </div>
-            `;
-        }
-
-        // =====================================================================
-        // FORMULARIO DE REGISTRO DIARIO
-        // =====================================================================
-        function handleLogDateChange() {
-            const dateVal = document.getElementById('log-date')?.value;
-            const typeEl = document.getElementById('log-type');
-            const weekendBox = document.getElementById('weekend-alert-box');
-            if (!dateVal || !typeEl) return;
-
-            const weekend = isWeekendISO(dateVal);
-            if (weekend) {
-                weekendBox?.classList.remove('hidden');
-                if (typeEl.value === 'normal') {
-                    typeEl.value = 'finde';
-                }
-            } else {
-                weekendBox?.classList.add('hidden');
-                if (typeEl.value === 'finde') {
-                    typeEl.value = 'normal';
-                }
-            }
-            handleLogTypeChange();
-        }
-
-        function handleLogTypeChange() {
-            const typeVal = document.getElementById('log-type')?.value || 'normal';
-            const compBox = document.getElementById('compensar-hours-box');
-            const timeBox = document.getElementById('time-inputs-container');
-
-            if (typeVal === 'compensar') {
-                compBox?.classList.remove('hidden');
-                timeBox?.classList.add('hidden');
-            } else {
-                compBox?.classList.add('hidden');
-                if (['feriado_no_trabajado', 'vacaciones', 'licencia_paga', 'ausencia_sin_goce'].includes(typeVal)) {
-                    timeBox?.classList.add('hidden');
-                } else {
-                    timeBox?.classList.remove('hidden');
-                }
-            }
-            updateLiveHoursPreview();
-        }
-
-        function updateLiveHoursPreview() {
-            const dateVal = document.getElementById('log-date')?.value || getTodayISO();
-            const typeVal = document.getElementById('log-type')?.value || 'normal';
-            const startVal = document.getElementById('log-start')?.value || '';
-            const endVal = document.getElementById('log-end')?.value || '';
-            const compVal = Number(document.getElementById('log-compensate-hours')?.value || 5);
-            const summaryEl = document.getElementById('live-hours-summary');
-            const amountEl = document.getElementById('live-day-amount');
-
-            if (!summaryEl || !amountEl) return;
-
-            const monthStr = dateVal.slice(0, 7);
-            const hourlyRateInput = document.getElementById('liq-hourly-rate');
-            const customBaseRate = (monthStr === state.selectedMonth && hourlyRateInput && hourlyRateInput.value !== '')
-                ? Number(hourlyRateInput.value)
-                : null;
-            const rate = getEffectiveHourlyRate(monthStr, customBaseRate);
-            const weekend = isWeekendISO(dateVal);
-
-            if (typeVal === 'compensar') {
-                summaryEl.textContent = `Acumula ${compVal.toFixed(2)} hs a compensar en el mes`;
-                amountEl.textContent = '$0';
-                return;
-            }
-
-            if (['feriado_no_trabajado', 'vacaciones', 'licencia_paga'].includes(typeVal)) {
-                summaryEl.textContent = '5.00 hs normales (día pago)';
-                amountEl.textContent = formatCurrency(5 * rate);
-                return;
-            }
-
-            if (typeVal === 'ausencia_sin_goce') {
-                summaryEl.textContent = '0.00 hs (sin goce)';
-                amountEl.textContent = '$0';
-                return;
-            }
-
-            const raw = parseTimeDiffHours(startVal, endVal);
-            if (typeVal === 'finde' || typeVal === 'feriado_trabajado' || weekend) {
-                summaryEl.textContent = `${raw.toFixed(2)} hs al 100% (equivale a ${(raw * 2).toFixed(2)} hs)`;
-                amountEl.textContent = formatCurrency(raw * rate * 2);
-                return;
-            }
-
-            // Día normal: verificar si hay horas pendientes a compensar antes de esta fecha
-            const priorSummary = computeMonthBreakdown(monthStr, null, customBaseRate);
-            const pending = priorSummary.pendingCompensatePool;
-
-            if (raw <= 5) {
-                summaryEl.textContent = `${raw.toFixed(2)} hs normales · 0.00 hs extras`;
-                amountEl.textContent = formatCurrency(raw * rate);
-            } else {
-                const surplus = raw - 5;
-                const absorbed = Math.min(surplus, pending);
-                const normalHs = 5 + absorbed;
-                const extraHs = surplus - absorbed;
-                summaryEl.textContent = `${normalHs.toFixed(2)} hs normales · ${extraHs.toFixed(2)} hs extras`;
-                amountEl.textContent = formatCurrency((normalHs * rate) + (extraHs * rate * 1.5));
-            }
-        }
-
-        async function handleSaveWorklog(e) {
-            e.preventDefault();
+        function attachRealtimeListeners() {
             if (!db || !currentUser) return;
+            detachRealtimeListeners();
 
-            const existingId = document.getElementById('log-id')?.value;
-            const date = document.getElementById('log-date')?.value;
-            const type = document.getElementById('log-type')?.value || 'normal';
-            const startTime = document.getElementById('log-start')?.value || '';
-            const endTime = document.getElementById('log-end')?.value || '';
-            const compensateHours = Number(document.getElementById('log-compensate-hours')?.value || 5);
-            const notes = document.getElementById('log-notes')?.value.trim() || '';
-
-            if (!date) return;
-
-            const docId = existingId || `${date}_${Date.now()}`;
-            const payload = {
-                date,
-                type,
-                startTime: type === 'compensar' ? '' : startTime,
-                endTime: type === 'compensar' ? '' : endTime,
-                compensateHours: type === 'compensar' ? compensateHours : 0,
-                notes,
-                updatedAt: new Date().toISOString()
-            };
-
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs', docId);
-                await setDoc(ref, payload, { merge: true });
-                resetLogForm();
-                showToast(existingId ? 'Jornada actualizada' : 'Jornada guardada en la nube');
-            } catch (err) {
-                console.error('Error guardando jornada:', err);
-                showToast('Error al guardar jornada');
-            }
-        }
-
-        function editWorklog(id) {
-            const log = state.worklogs.find((w) => w.id === id);
-            if (!log) return;
-
-            document.getElementById('log-id').value = log.id;
-            document.getElementById('log-date').value = log.date;
-            document.getElementById('log-type').value = log.type || 'normal';
-            document.getElementById('log-start').value = log.startTime || '08:00';
-            document.getElementById('log-end').value = log.endTime || '13:00';
-            document.getElementById('log-compensate-hours').value = log.compensateHours || 5;
-            document.getElementById('log-notes').value = log.notes || '';
-
-            document.getElementById('btn-cancel-edit')?.classList.remove('hidden');
-            const saveText = document.getElementById('btn-save-text');
-            if (saveText) saveText.textContent = 'Actualizar Jornada';
-            handleLogTypeChange();
-        }
-
-        async function deleteWorklog(id) {
-            if (!db || !currentUser || !id) return;
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs', id);
-                await deleteDoc(ref);
-                showToast('Registro eliminado');
-            } catch (err) {
-                console.error('Error eliminando registro:', err);
-                showToast('Error al eliminar');
-            }
-        }
-
-        function resetLogForm() {
-            const idEl = document.getElementById('log-id');
-            const dateEl = document.getElementById('log-date');
-            const typeEl = document.getElementById('log-type');
-            const startEl = document.getElementById('log-start');
-            const endEl = document.getElementById('log-end');
-            const compEl = document.getElementById('log-compensate-hours');
-            const notesEl = document.getElementById('log-notes');
-
-            if (idEl) idEl.value = '';
-            if (dateEl) dateEl.value = getTodayISO();
-            if (typeEl) typeEl.value = isWeekendISO(getTodayISO()) ? 'finde' : 'normal';
-            if (startEl) startEl.value = '08:00';
-            if (endEl) endEl.value = '13:00';
-            if (compEl) compEl.value = 5;
-            if (notesEl) notesEl.value = '';
-
-            document.getElementById('btn-cancel-edit')?.classList.add('hidden');
-            const saveText = document.getElementById('btn-save-text');
-            if (saveText) saveText.textContent = 'Guardar Jornada';
-            handleLogDateChange();
-        }
-
-        function selectCalendarDate(dateStr) {
-            const existing = state.worklogs.find((w) => w.date === dateStr);
-            if (existing) {
-                editWorklog(existing.id);
-                return;
-            }
-            resetLogForm();
-            const dateEl = document.getElementById('log-date');
-            if (dateEl) {
-                dateEl.value = dateStr;
-                handleLogDateChange();
-            }
-        }
-
-        function populateSettingsForm() {
-            const emp = document.getElementById('cfg-employer');
-            const work = document.getElementById('cfg-employee');
-            const rate = document.getElementById('cfg-hourly-rate');
-            const sen = document.getElementById('cfg-seniority');
-            const via = document.getElementById('cfg-default-viatico');
-            const cat = document.getElementById('cfg-category');
-
-            if (emp) emp.value = state.settings.employerName || '';
-            if (work) work.value = state.settings.employeeName || '';
-            if (rate) rate.value = state.settings.hourlyRate || 3500;
-            if (sen) sen.value = state.settings.seniorityYears || 0;
-            if (via) via.value = state.settings.defaultViatico || 40000;
-            if (cat) cat.value = state.settings.category || '';
-        }
-
-        function loadPayrollForSelectedMonth() {
-            const p = state.payrolls[state.selectedMonth];
-            const hourlyRateEl = document.getElementById('liq-hourly-rate');
-            const viaticoEl = document.getElementById('liq-viatico');
-            const dedEl = document.getElementById('liq-deductions');
-            const notesEl = document.getElementById('liq-notes');
-
-            if (hourlyRateEl) {
-                hourlyRateEl.value = p && p.hourlyRate !== undefined && p.hourlyRate !== null
-                    ? p.hourlyRate
-                    : (state.settings.hourlyRate || 3500);
-            }
-            if (viaticoEl) viaticoEl.value = p && p.viatico !== undefined ? p.viatico : (state.settings.defaultViatico || 40000);
-            if (dedEl) dedEl.value = p && p.deductions !== undefined ? p.deductions : 0;
-            if (notesEl) notesEl.value = p && p.notes ? p.notes : '';
-        }
-
-        async function handleSaveSettings(e) {
-            e.preventDefault();
-            if (!db || !currentUser) return;
-
-            const payload = {
-                employerName: document.getElementById('cfg-employer').value.trim(),
-                employeeName: document.getElementById('cfg-employee').value.trim(),
-                hourlyRate: Number(document.getElementById('cfg-hourly-rate').value || 0),
-                seniorityYears: Number(document.getElementById('cfg-seniority').value || 0),
-                defaultViatico: Number(document.getElementById('cfg-default-viatico').value || 0),
-                category: document.getElementById('cfg-category').value.trim(),
-                updatedAt: new Date().toISOString()
-            };
-
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'config', 'general');
-                await setDoc(ref, payload, { merge: true });
-                loadPayrollForSelectedMonth();
-                recalculateAndRenderAll();
-                showToast('Configuración guardada en la nube');
-            } catch (err) {
-                console.error('Error guardando config:', err);
-                showToast('Error al guardar configuración');
-            }
-        }
-
-        async function saveCurrentPayrollSnapshot() {
-            if (!db || !currentUser) return;
-            const hourlyRate = Number(document.getElementById('liq-hourly-rate')?.value || state.settings.hourlyRate || 0);
-            const viatico = Number(document.getElementById('liq-viatico')?.value || 0);
-            const deductions = Number(document.getElementById('liq-deductions')?.value || 0);
-            const notes = document.getElementById('liq-notes')?.value.trim() || '';
-            const summary = computeMonthBreakdown(state.selectedMonth, viatico, hourlyRate);
-
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'payrolls', state.selectedMonth);
-                await setDoc(ref, {
-                    month: state.selectedMonth,
-                    hourlyRate,
-                    viatico,
-                    deductions,
-                    notes,
-                    netTotal: Math.max(0, summary.grossTotal - deductions),
-                    savedAt: new Date().toISOString()
-                }, { merge: true });
-                showToast('Liquidación y valor hora del mes guardados en BD');
-            } catch (err) {
-                console.error('Error guardando liquidación:', err);
-                showToast('Error al guardar liquidación');
-            }
-        }
-
-        function handleMonthChange(newMonth) {
-            if (!newMonth) return;
-            state.selectedMonth = newMonth;
-            loadPayrollForSelectedMonth();
-            recalculateAndRenderAll();
-        }
-
-        function switchTab(tabName) {
-            const tabs = ['registro', 'liquidacion', 'aguinaldo', 'informes', 'configuracion'];
-            tabs.forEach((t) => {
-                const btn = document.getElementById(`tab-${t}`);
-                const view = document.getElementById(`view-${t}`);
-                if (!btn || !view) return;
-                if (t === tabName) {
-                    btn.className = 'py-3 px-2 sm:px-1 border-b-2 border-brand-600 text-brand-700 font-semibold text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition';
-                    view.classList.remove('hidden');
-                } else {
-                    btn.className = 'py-3 px-2 sm:px-1 border-b-2 border-transparent text-slate-500 hover:text-slate-700 font-medium text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 transition';
-                    view.classList.add('hidden');
+            unsubSettings = onSnapshot(sharedSettingsDoc(), (snap) => {
+                if (snap.exists()) {
+                    state.settings = { ...state.settings, ...snap.data() };
                 }
+                syncSettingsFormInputs();
+                renderAll();
+            }, (err) => console.error('Settings listener error:', err));
+
+            unsubWorklogs = onSnapshot(sharedWorklogsCol(), (snapshot) => {
+                const nextLogs = {};
+                snapshot.forEach((docSnap) => {
+                    nextLogs[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
+                });
+                state.worklogs = nextLogs;
+                renderAll();
+            }, (err) => {
+                console.error('Worklogs listener error:', err);
+                showToast('Error al leer jornadas de Firestore. Verificá las reglas de seguridad.', true);
             });
-            recalculateAndRenderAll();
+
+            unsubPayrolls = onSnapshot(sharedPayrollsCol(), (snapshot) => {
+                const nextPayrolls = {};
+                snapshot.forEach((docSnap) => {
+                    nextPayrolls[docSnap.id] = docSnap.data();
+                });
+                state.payrolls = nextPayrolls;
+                renderAll();
+            }, (err) => console.error('Payrolls listener error:', err));
         }
 
+        // Login y Logout
         async function handleLoginSubmit(e) {
-            e.preventDefault();
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
             const email = document.getElementById('login-email').value.trim();
             const password = document.getElementById('login-password').value;
             const errEl = document.getElementById('login-error-msg');
             const submitBtn = document.getElementById('btn-login-submit');
-            if (errEl) errEl.classList.add('hidden');
+            const submitLbl = document.getElementById('btn-login-label');
 
-            if (!auth) {
-                initFirebase();
+            if (errEl) errEl.classList.add('hidden');
+            if (!email || !password) {
+                if (errEl) {
+                    errEl.textContent = 'Completá tu correo electrónico y contraseña.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
             }
+
+            if (!auth) initFirebase();
             if (!auth) {
                 if (errEl) {
-                    errEl.textContent = 'No se pudo inicializar Firebase Auth. Verificá la configuración de BD.';
+                    errEl.textContent = 'No se pudo inicializar Firebase Auth. Revisá la configuración de BD.';
                     errEl.classList.remove('hidden');
                 }
                 return;
             }
 
             if (submitBtn) submitBtn.disabled = true;
+            if (submitLbl) submitLbl.textContent = 'Iniciando sesión...';
+
             try {
                 await signInWithEmailAndPassword(auth, email, password);
             } catch (err) {
                 console.error('Login error:', err);
                 const code = err?.code || '';
-                let detail = `No se pudo iniciar sesión (${code || 'error'}).`;
+                let detail = `No se pudo iniciar sesión (${code || err?.message || 'error'}).`;
                 if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
                     detail = 'Correo o contraseña incorrectos. Verificá el usuario cargado en Firebase Authentication.';
                 } else if (code === 'auth/unauthorized-domain') {
-                    detail = `Dominio no autorizado (${window.location.hostname}). Agregalo en Firebase → Authentication → Configuración → Dominios autorizados.`;
+                    detail = `Dominio no autorizado (${window.location.hostname || 'local'}). Agregalo en Firebase → Authentication → Configuración → Dominios autorizados.`;
                 } else if (code === 'auth/operation-not-allowed') {
-                    detail = 'El inicio de sesión con Correo/Contraseña no está habilitado en Firebase Authentication.';
+                    detail = 'El proveedor Correo/Contraseña no está habilitado en Firebase Authentication → Método de acceso.';
+                } else if (code === 'auth/network-request-failed') {
+                    detail = 'Error de red al conectar con Firebase. Revisá tu conexión.';
                 }
                 if (errEl) {
                     errEl.textContent = detail;
@@ -1755,6 +810,7 @@
                 }
             } finally {
                 if (submitBtn) submitBtn.disabled = false;
+                if (submitLbl) submitLbl.textContent = 'Iniciar Sesión en la Nube';
             }
         }
 
@@ -1763,181 +819,710 @@
             await signOut(auth);
         }
 
+        // Modal de configuración de Firebase
         function openCloudConfigModal() {
-            document.getElementById('cloud-config-modal')?.classList.remove('hidden');
+            const modal = document.getElementById('cloud-config-modal');
+            const input = document.getElementById('firebase-config-input');
+            const err = document.getElementById('cloud-config-error');
+            if (err) err.classList.add('hidden');
+            if (input) input.value = JSON.stringify(activeFirebaseConfig, null, 2);
+            modal.classList.remove('hidden');
+            if (window.lucide) window.lucide.createIcons();
         }
 
         function closeCloudConfigModal() {
-            document.getElementById('cloud-config-modal')?.classList.add('hidden');
+            document.getElementById('cloud-config-modal').classList.add('hidden');
         }
 
-        function handleSaveCloudConfig() {
-            const raw = document.getElementById('firebase-config-input')?.value || '';
-            const errEl = document.getElementById('cloud-config-error');
-            if (errEl) errEl.classList.add('hidden');
+        function resetDefaultFirebaseConfig() {
+            activeFirebaseConfig = { ...DEFAULT_FIREBASE_CONFIG };
+            document.getElementById('firebase-config-input').value = JSON.stringify(activeFirebaseConfig, null, 2);
+            showToast('Configuración restaurada a ninera-pro');
+        }
 
+        function saveCustomFirebaseConfig() {
+            const raw = document.getElementById('firebase-config-input').value.trim();
+            const err = document.getElementById('cloud-config-error');
             try {
-                const jsonMatch = raw.match(/\{[\s\S]*\}/);
-                if (!jsonMatch) throw new Error('No se encontró un objeto JSON válido.');
-                const parsed = Function(`"use strict"; return (${jsonMatch[0]});`)();
-                if (!parsed.apiKey || !parsed.projectId) throw new Error('Faltan apiKey o projectId.');
-                localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(parsed));
-                window.location.reload();
-            } catch (err) {
-                if (errEl) {
-                    errEl.textContent = `Formato inválido: ${err.message}`;
-                    errEl.classList.remove('hidden');
+                const match = raw.match(/\{[\s\S]*\}/);
+                if (!match) throw new Error('No se encontró un objeto JSON válido.');
+                const parsed = Function(`"use strict"; return (${match[0]});`)();
+                if (!parsed.apiKey || !parsed.projectId) {
+                    throw new Error('Faltan apiKey o projectId en la configuración.');
                 }
+                activeFirebaseConfig = parsed;
+                closeCloudConfigModal();
+                showToast(`Configuración actualizada (${parsed.projectId}).`);
+            } catch (e) {
+                err.textContent = `Formato inválido: ${e.message}`;
+                err.classList.remove('hidden');
             }
         }
 
-        function openQuickCheckinModal() {
-            const lbl = document.getElementById('quick-checkin-date-label');
-            if (lbl) lbl.textContent = `Hoy: ${getTodayISO()} (${getWeekdayShort(getTodayISO())})`;
-            document.getElementById('quick-checkin-modal')?.classList.remove('hidden');
-        }
+        // Cálculo mensual con reglas de Sábado/Domingo 100% y Compensación cronológica
+        function calculateMonthBreakdown(monthStr) {
+            const monthLogs = Object.values(state.worklogs)
+                .filter((log) => log.date && log.date.startsWith(monthStr))
+                .sort((a, b) => a.date.localeCompare(b.date));
 
-        function closeQuickCheckinModal() {
-            document.getElementById('quick-checkin-modal')?.classList.add('hidden');
-        }
+            let normalHours = 0;
+            let extra50Hours = 0;
+            let double100Hours = 0;
+            let compAccumulated = 0;
+            let compAbsorbed = 0;
+            let compPending = 0;
+            let workedDaysCount = 0;
 
-        async function quickSaveToday(type, startTime, endTime) {
-            if (!db || !currentUser) return;
-            const today = getTodayISO();
-            const docId = `${today}_${Date.now()}`;
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs', docId);
-                await setDoc(ref, {
-                    date: today,
-                    type,
-                    startTime,
-                    endTime,
-                    compensateHours: type === 'compensar' ? 5 : 0,
-                    notes: 'Carga rápida',
-                    updatedAt: new Date().toISOString()
-                });
-                closeQuickCheckinModal();
-                showToast('Jornada de hoy guardada');
-            } catch (err) {
-                console.error(err);
-                showToast('Error al guardar');
-            }
-        }
+            const enrichedLogs = monthLogs.map((log) => {
+                const weekend = isWeekendDate(log.date);
+                const hrs = Number(log.hours) || 0;
+                let rowNormal = 0;
+                let rowExtra50 = 0;
+                let rowDouble100 = 0;
+                let rowCompAdded = 0;
+                let rowCompUsed = 0;
 
-        function openImportModal() {
-            document.getElementById('import-modal')?.classList.remove('hidden');
-        }
+                if (log.type === 'compensar') {
+                    const toComp = Number(log.compHours) || DAILY_NORMAL_CAP;
+                    rowCompAdded = toComp;
+                    compAccumulated += toComp;
+                    compPending += toComp;
+                } else if (log.type === 'ausencia') {
+                    // Sin goce de sueldo
+                } else if (log.type === 'vacaciones') {
+                    const vacHrs = hrs > 0 ? hrs : DAILY_NORMAL_CAP;
+                    rowNormal = vacHrs;
+                    normalHours += vacHrs;
+                    workedDaysCount += 1;
+                } else if (log.type === 'feriado' || weekend) {
+                    // Sábados, Domingos y Feriados trabajados se pagan al 100% (doble)
+                    rowDouble100 = hrs;
+                    double100Hours += hrs;
+                    if (hrs > 0) workedDaysCount += 1;
+                } else {
+                    // Día hábil normal
+                    if (hrs > 0) workedDaysCount += 1;
+                    if (hrs <= DAILY_NORMAL_CAP) {
+                        rowNormal = hrs;
+                        normalHours += hrs;
+                    } else {
+                        const basePart = DAILY_NORMAL_CAP;
+                        const surplus = hrs - DAILY_NORMAL_CAP;
+                        const absorbed = Math.min(surplus, compPending);
+                        const remainingExtra = surplus - absorbed;
 
-        function closeImportModal() {
-            document.getElementById('import-modal')?.classList.add('hidden');
-        }
+                        compPending -= absorbed;
+                        compAbsorbed += absorbed;
 
-        async function processImportedFile() {
-            const input = document.getElementById('import-file-input');
-            const statusEl = document.getElementById('import-status-msg');
-            if (!input?.files?.length || !db || !currentUser) return;
+                        rowCompUsed = absorbed;
+                        rowNormal = basePart + absorbed;
+                        rowExtra50 = remainingExtra;
 
-            try {
-                const file = input.files[0];
-                const data = await file.arrayBuffer();
-                const wb = XLSX.read(data, { type: 'array' });
-                const sheet = wb.Sheets[wb.SheetNames[0]];
-                const rows = XLSX.utils.sheet_to_json(sheet);
-
-                let count = 0;
-                for (const r of rows) {
-                    const rawDate = r.Fecha || r.fecha || r.DATE || '';
-                    if (!rawDate) continue;
-                    const isoDate = String(rawDate).slice(0, 10);
-                    const start = String(r.Entrada || r.entrada || '08:00');
-                    const end = String(r.Salida || r.salida || '13:00');
-                    const notes = String(r.Notas || r.notas || '');
-                    const docId = `${isoDate}_imp_${Date.now()}_${count}`;
-                    const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs', docId);
-                    await setDoc(ref, {
-                        date: isoDate,
-                        type: isWeekendISO(isoDate) ? 'finde' : 'normal',
-                        startTime: start,
-                        endTime: end,
-                        compensateHours: 0,
-                        notes,
-                        updatedAt: new Date().toISOString()
-                    });
-                    count++;
+                        normalHours += rowNormal;
+                        extra50Hours += rowExtra50;
+                    }
                 }
 
-                if (statusEl) {
-                    statusEl.textContent = `Se importaron ${count} jornadas correctamente sin borrar datos previos.`;
-                    statusEl.className = 'text-xs p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200';
-                    statusEl.classList.remove('hidden');
-                }
-            } catch (err) {
-                if (statusEl) {
-                    statusEl.textContent = `Error al importar: ${err.message}`;
-                    statusEl.className = 'text-xs p-3 rounded-xl bg-rose-50 text-rose-800 border border-rose-200';
-                    statusEl.classList.remove('hidden');
-                }
-            }
-        }
-
-        function exportMonthCSV() {
-            const summary = computeMonthBreakdown(state.selectedMonth);
-            const lines = ['Fecha,Dia,Tipo,Entrada,Salida,HorasNormales,HorasExtras50,Horas100,Compensadas,Importe'];
-            summary.enrichedLogs.forEach((l) => {
-                lines.push(`${l.date},${getWeekdayShort(l.date)},${l.effectiveType},${l.startTime || ''},${l.endTime || ''},${l.dayNormal},${l.dayExtra50},${l.dayDouble100},${l.dayCompensateAbsorbed},${Math.round(l.dayAmount)}`);
+                return {
+                    ...log,
+                    isWeekend: weekend,
+                    rowNormal,
+                    rowExtra50,
+                    rowDouble100,
+                    rowCompAdded,
+                    rowCompUsed,
+                    pendingAfterDay: compPending
+                };
             });
-            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `NineraPro_${state.selectedMonth}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
+
+            const monthPay = state.payrolls[monthStr] || {};
+            const hourlyRate = monthPay.hourlyRate !== undefined && monthPay.hourlyRate !== null && monthPay.hourlyRate !== ''
+                ? Number(monthPay.hourlyRate)
+                : Number(state.settings.defaultHourlyRate || 0);
+            const viaticos = monthPay.viaticos !== undefined && monthPay.viaticos !== null && monthPay.viaticos !== ''
+                ? Number(monthPay.viaticos)
+                : Number(state.settings.defaultViaticos || 0);
+            const seniorityYears = monthPay.seniorityYears !== undefined && monthPay.seniorityYears !== null && monthPay.seniorityYears !== ''
+                ? Number(monthPay.seniorityYears)
+                : Number(state.settings.seniorityYears || 0);
+            const bonus = Number(monthPay.bonus || 0);
+
+            const normalPay = normalHours * hourlyRate;
+            const extra50Pay = extra50Hours * hourlyRate * 1.5;
+            const double100Pay = double100Hours * hourlyRate * 2;
+            const subtotalHoursPay = normalPay + extra50Pay + double100Pay;
+            const seniorityPay = subtotalHoursPay * (seniorityYears * 0.01);
+            const remunerativeTotal = subtotalHoursPay + seniorityPay + bonus;
+            const netTotal = remunerativeTotal + viaticos;
+
+            return {
+                monthStr,
+                enrichedLogs,
+                normalHours,
+                extra50Hours,
+                double100Hours,
+                compAccumulated,
+                compAbsorbed,
+                compPending,
+                workedDaysCount,
+                hourlyRate,
+                viaticos,
+                seniorityYears,
+                bonus,
+                normalPay,
+                extra50Pay,
+                double100Pay,
+                seniorityPay,
+                remunerativeTotal,
+                netTotal
+            };
         }
 
-        function dismissBanner() {
-            document.getElementById('daily-reminder-banner')?.classList.add('hidden');
+        // Navegación y controles
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            ['registro', 'liquidacion', 'aguinaldo', 'config'].forEach((t) => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (view) view.classList.toggle('hidden', t !== tabName);
+                if (btn) {
+                    btn.className = t === tabName
+                        ? 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap bg-brand-50 text-brand-700'
+                        : 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap';
+                }
+            });
+            if (tabName === 'aguinaldo') renderAguinaldoView();
         }
 
-        // Exponer funciones al ámbito global para los handlers HTML
+        function handleGlobalMonthChange(newMonth) {
+            if (!newMonth) return;
+            state.selectedMonth = newMonth;
+            const logDate = document.getElementById('log-date');
+            if (logDate && !logDate.value.startsWith(newMonth)) {
+                logDate.value = `${newMonth}-01`;
+                handleLogDateChange();
+            }
+            renderAll();
+        }
+
+        // Formulario de jornadas
+        function computeHoursFromTimes(startStr, endStr) {
+            if (!startStr || !endStr) return 0;
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            let diff = (eh * 60 + em) - (sh * 60 + sm);
+            if (diff < 0) diff += 24 * 60;
+            return Math.round((diff / 60) * 100) / 100;
+        }
+
+        function handleLogDateChange() {
+            const dateVal = document.getElementById('log-date').value;
+            const hint = document.getElementById('log-day-hint');
+            if (!dateVal || !hint) return;
+            const dayName = getDayNameEs(dateVal);
+            const weekend = isWeekendDate(dateVal);
+            hint.textContent = weekend
+                ? `${dayName} · Fin de semana (horas pagas al 100%)`
+                : `${dayName} · Día hábil`;
+            hint.className = weekend
+                ? 'text-[11px] font-bold text-indigo-600 mt-1'
+                : 'text-[11px] font-semibold text-slate-500 mt-1';
+            recalcDurationPreview();
+        }
+
+        function handleLogTypeChange() {
+            const type = document.getElementById('log-type').value;
+            const timeWrap = document.getElementById('time-inputs-wrapper');
+            const compWrap = document.getElementById('comp-hours-wrapper');
+
+            if (type === 'compensar') {
+                timeWrap.classList.add('hidden');
+                compWrap.classList.remove('hidden');
+            } else if (type === 'ausencia') {
+                timeWrap.classList.add('hidden');
+                compWrap.classList.add('hidden');
+            } else {
+                timeWrap.classList.remove('hidden');
+                compWrap.classList.add('hidden');
+            }
+            recalcDurationPreview();
+        }
+
+        function recalcDurationPreview() {
+            const type = document.getElementById('log-type').value;
+            const dateVal = document.getElementById('log-date').value;
+            const badge = document.getElementById('duration-preview-badge');
+            if (!badge) return;
+
+            if (type === 'compensar') {
+                const c = Number(document.getElementById('log-comp-hours').value) || 5;
+                badge.textContent = `+${formatHours(c)} a compensar en el mes`;
+                return;
+            }
+            if (type === 'ausencia') {
+                badge.textContent = '0 hs (Ausencia sin goce)';
+                return;
+            }
+            const hrs = computeHoursFromTimes(
+                document.getElementById('log-start').value,
+                document.getElementById('log-end').value
+            );
+            const weekend = isWeekendDate(dateVal);
+            if (type === 'feriado' || weekend) {
+                badge.textContent = `${formatHours(hrs)} al 100% (equiv. ${formatHours(hrs * 2)})`;
+            } else {
+                badge.textContent = `${formatHours(hrs)} trabajadas`;
+            }
+        }
+
+        function resetLogForm() {
+            document.getElementById('log-id').value = '';
+            document.getElementById('form-title').innerHTML = '<i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i> Registrar Jornada';
+            document.getElementById('btn-save-label').textContent = 'Guardar Jornada';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const defaultDate = todayStr.startsWith(state.selectedMonth) ? todayStr : `${state.selectedMonth}-01`;
+            document.getElementById('log-date').value = defaultDate;
+            document.getElementById('log-type').value = 'normal';
+            document.getElementById('log-start').value = '08:00';
+            document.getElementById('log-end').value = '13:00';
+            document.getElementById('log-comp-hours').value = '5';
+            document.getElementById('log-notes').value = '';
+
+            handleLogTypeChange();
+            handleLogDateChange();
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        async function handleSaveWorklog(e) {
+            e.preventDefault();
+            if (!currentUser || !db) return;
+
+            const existingId = document.getElementById('log-id').value;
+            const date = document.getElementById('log-date').value;
+            const type = document.getElementById('log-type').value;
+            const startTime = document.getElementById('log-start').value;
+            const endTime = document.getElementById('log-end').value;
+            const compHours = Number(document.getElementById('log-comp-hours').value) || 5;
+            const notes = document.getElementById('log-notes').value.trim();
+
+            const hours = (type === 'compensar' || type === 'ausencia')
+                ? 0
+                : computeHoursFromTimes(startTime, endTime);
+
+            const id = existingId || `log_${date}_${Date.now()}`;
+            const payload = {
+                date,
+                type,
+                startTime: (type === 'compensar' || type === 'ausencia') ? '' : startTime,
+                endTime: (type === 'compensar' || type === 'ausencia') ? '' : endTime,
+                hours,
+                compHours: type === 'compensar' ? compHours : 0,
+                notes,
+                updatedAt: new Date().toISOString(),
+                updatedBy: currentUser.email || currentUser.uid
+            };
+
+            try {
+                await setDoc(doc(sharedWorklogsCol(), id), payload, { merge: true });
+                state.selectedMonth = date.slice(0, 7);
+                document.getElementById('global-month-picker').value = state.selectedMonth;
+                resetLogForm();
+                showToast('Jornada guardada en la nube.');
+            } catch (err) {
+                console.error('Save worklog error:', err);
+                showToast('No se pudo guardar en Firestore. Revisá permisos.', true);
+            }
+        }
+
+        function editWorklog(id) {
+            const log = state.worklogs[id];
+            if (!log) return;
+            switchTab('registro');
+            document.getElementById('log-id').value = log.id;
+            document.getElementById('log-date').value = log.date;
+            document.getElementById('log-type').value = log.type || 'normal';
+            if (log.startTime) document.getElementById('log-start').value = log.startTime;
+            if (log.endTime) document.getElementById('log-end').value = log.endTime;
+            if (log.compHours) document.getElementById('log-comp-hours').value = log.compHours;
+            document.getElementById('log-notes').value = log.notes || '';
+
+            document.getElementById('form-title').innerHTML = '<i data-lucide="edit-3" class="w-5 h-5 text-amber-600"></i> Editando Jornada';
+            document.getElementById('btn-save-label').textContent = 'Actualizar Jornada';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+            handleLogTypeChange();
+            handleLogDateChange();
+            if (window.lucide) window.lucide.createIcons();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function deleteWorklog(id) {
+            if (!db || !currentUser) return;
+            try {
+                await deleteDoc(doc(sharedWorklogsCol(), id));
+                showToast('Registro eliminado.');
+            } catch (err) {
+                console.error('Delete worklog error:', err);
+                showToast('Error al eliminar el registro.', true);
+            }
+        }
+
+        function selectCalendarDate(dateStr) {
+            const logsForDay = Object.values(state.worklogs).filter((l) => l.date === dateStr);
+            if (logsForDay.length === 1) {
+                editWorklog(logsForDay[0].id);
+            } else {
+                resetLogForm();
+                document.getElementById('log-date').value = dateStr;
+                handleLogDateChange();
+            }
+        }
+
+        // Ajustes mensuales y configuración
+        async function handlePayrollAdjustmentChange() {
+            if (!db || !currentUser) return;
+            const m = state.selectedMonth;
+            const hourlyRate = Number(document.getElementById('pay-hourly-rate').value) || 0;
+            const viaticos = Number(document.getElementById('pay-viaticos').value) || 0;
+            const seniorityYears = Number(document.getElementById('pay-seniority-years').value) || 0;
+            const bonus = Number(document.getElementById('pay-bonus').value) || 0;
+
+            try {
+                await setDoc(doc(sharedPayrollsCol(), m), {
+                    hourlyRate,
+                    viaticos,
+                    seniorityYears,
+                    bonus,
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+                showToast('Ajustes del mes guardados.');
+            } catch (err) {
+                console.error('Save payroll error:', err);
+                showToast('Error al guardar ajustes del mes.', true);
+            }
+        }
+
+        function syncSettingsFormInputs() {
+            document.getElementById('cfg-worker-name').value = state.settings.workerName || '';
+            document.getElementById('cfg-employer-name').value = state.settings.employerName || '';
+            document.getElementById('cfg-default-rate').value = state.settings.defaultHourlyRate ?? 3500;
+            document.getElementById('cfg-default-viaticos').value = state.settings.defaultViaticos ?? 0;
+            document.getElementById('cfg-seniority-years').value = state.settings.seniorityYears ?? 0;
+        }
+
+        async function handleSaveSettings(e) {
+            e.preventDefault();
+            if (!db || !currentUser) return;
+            const payload = {
+                workerName: document.getElementById('cfg-worker-name').value.trim(),
+                employerName: document.getElementById('cfg-employer-name').value.trim(),
+                defaultHourlyRate: Number(document.getElementById('cfg-default-rate').value) || 0,
+                defaultViaticos: Number(document.getElementById('cfg-default-viaticos').value) || 0,
+                seniorityYears: Number(document.getElementById('cfg-seniority-years').value) || 0,
+                updatedAt: new Date().toISOString()
+            };
+            try {
+                await setDoc(sharedSettingsDoc(), payload, { merge: true });
+                showToast('Configuración guardada en la nube.');
+            } catch (err) {
+                console.error('Save settings error:', err);
+                showToast('Error al guardar configuración.', true);
+            }
+        }
+
+        // Renderizado del Calendario Mensual (alineado Lun a Dom)
+        function renderCalendar(monthStr, enrichedLogs) {
+            const [year, month] = monthStr.split('-').map(Number);
+            const titleEl = document.getElementById('calendar-month-title');
+            const gridEl = document.getElementById('calendar-grid');
+            if (!gridEl) return;
+
+            const monthDate = new Date(year, month - 1, 1);
+            if (titleEl) {
+                titleEl.textContent = monthDate.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            }
+
+            // Convertir getDay() (0=Dom..6=Sáb) a índice Lun=0..Dom=6
+            const firstWeekday = (monthDate.getDay() + 6) % 7;
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            const byDate = {};
+            enrichedLogs.forEach((l) => {
+                if (!byDate[l.date]) byDate[l.date] = [];
+                byDate[l.date].push(l);
+            });
+
+            let html = '';
+            for (let i = 0; i < firstWeekday; i++) {
+                html += `<div class="h-20 sm:h-24 rounded-xl bg-slate-50/60 border border-dashed border-slate-200/70"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const weekend = isWeekendDate(dateStr);
+                const dayLogs = byDate[dateStr] || [];
+
+                let badgeHtml = '';
+                let cardClasses = weekend
+                    ? 'bg-indigo-50/30 border-indigo-200/80 hover:border-indigo-400'
+                    : 'bg-white border-slate-200 hover:border-brand-400';
+
+                if (dayLogs.length > 0) {
+                    const hasComp = dayLogs.some((l) => l.type === 'compensar');
+                    const hasDouble = dayLogs.some((l) => l.type === 'feriado' || (l.isWeekend && l.hours > 0));
+                    if (hasComp) {
+                        cardClasses = 'bg-amber-50 border-amber-300 hover:border-amber-500';
+                        const totalC = dayLogs.reduce((acc, l) => acc + (l.rowCompAdded || 0), 0);
+                        badgeHtml = `<span class="mt-auto inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900">Comp. ${formatHours(totalC)}</span>`;
+                    } else if (hasDouble) {
+                        cardClasses = 'bg-indigo-50 border-indigo-300 hover:border-indigo-500';
+                        const totalD = dayLogs.reduce((acc, l) => acc + (l.rowDouble100 || 0), 0);
+                        badgeHtml = `<span class="mt-auto inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-200/80 text-indigo-900">${formatHours(totalD)} (100%)</span>`;
+                    } else {
+                        cardClasses = 'bg-emerald-50/80 border-emerald-300 hover:border-emerald-500';
+                        const totalH = dayLogs.reduce((acc, l) => acc + (Number(l.hours) || 0), 0);
+                        badgeHtml = `<span class="mt-auto inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-200/80 text-emerald-900">${formatHours(totalH)}</span>`;
+                    }
+                }
+
+                html += `
+                    <button type="button" onclick="selectCalendarDate('${dateStr}')" class="h-20 sm:h-24 p-2 rounded-xl border ${cardClasses} flex flex-col items-start text-left transition shadow-2xs">
+                        <span class="text-xs font-extrabold ${weekend ? 'text-indigo-700' : 'text-slate-700'}">${day}</span>
+                        ${badgeHtml}
+                    </button>
+                `;
+            }
+
+            gridEl.innerHTML = html;
+        }
+
+        // Renderizado principal
+        function renderAll() {
+            const calc = calculateMonthBreakdown(state.selectedMonth);
+
+            // KPIs
+            document.getElementById('kpi-normal-hours').textContent = formatHours(calc.normalHours);
+            document.getElementById('kpi-normal-sub').textContent = calc.compAbsorbed > 0
+                ? `Incluye ${formatHours(calc.compAbsorbed)} compensadas`
+                : 'Jornada base hasta 5 hs/día';
+            document.getElementById('kpi-extra-hours').textContent = `${formatHours(calc.extra50Hours)} / ${formatHours(calc.double100Hours)}`;
+            document.getElementById('kpi-comp-pending').textContent = formatHours(calc.compPending);
+            document.getElementById('kpi-comp-sub').textContent = `${formatHours(calc.compAccumulated)} acum. / ${formatHours(calc.compAbsorbed)} devueltas`;
+            document.getElementById('kpi-days-count').textContent = `${calc.workedDaysCount} días`;
+            document.getElementById('kpi-hourly-rate-badge').textContent = `Valor hora: ${formatCurrency(calc.hourlyRate)}`;
+            document.getElementById('kpi-net-total').textContent = formatCurrency(calc.netTotal);
+
+            // Calendario
+            renderCalendar(state.selectedMonth, calc.enrichedLogs);
+
+            // Tabla cronológica
+            const tbody = document.getElementById('worklogs-table-body');
+            if (calc.enrichedLogs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-xs text-slate-400">No hay jornadas cargadas para este mes.</td></tr>`;
+            } else {
+                tbody.innerHTML = calc.enrichedLogs.map((log) => {
+                    const typeLabels = {
+                        normal: log.isWeekend ? 'Sáb/Dom (100%)' : 'Normal',
+                        compensar: 'A compensar',
+                        feriado: 'Feriado (100%)',
+                        vacaciones: 'Vacaciones',
+                        ausencia: 'Ausencia'
+                    };
+                    const compText = log.rowCompAdded > 0
+                        ? `<span class="text-amber-700 font-bold">+${formatHours(log.rowCompAdded)}</span>`
+                        : (log.rowCompUsed > 0
+                            ? `<span class="text-emerald-700 font-bold">-${formatHours(log.rowCompUsed)} (Pend: ${formatHours(log.pendingAfterDay)})</span>`
+                            : `<span class="text-slate-400">-</span>`);
+
+                    return `
+                        <tr class="hover:bg-slate-50/80">
+                            <td class="py-3 px-4 font-semibold text-slate-900">
+                                ${log.date.split('-').reverse().join('/')}
+                                <span class="block text-[11px] font-normal text-slate-500">${getDayNameEs(log.date)}</span>
+                            </td>
+                            <td class="py-3 px-4">
+                                <span class="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold ${
+                                    log.type === 'compensar' ? 'bg-amber-100 text-amber-800'
+                                    : (log.type === 'feriado' || log.isWeekend ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700')
+                                }">${typeLabels[log.type] || log.type}</span>
+                                ${log.notes ? `<span class="block text-[11px] text-slate-500 mt-0.5">${log.notes}</span>` : ''}
+                            </td>
+                            <td class="py-3 px-4 text-xs text-slate-600">${log.startTime && log.endTime ? `${log.startTime} - ${log.endTime}` : '-'}</td>
+                            <td class="py-3 px-4 text-right font-semibold">${formatHours(log.rowNormal)}</td>
+                            <td class="py-3 px-4 text-right font-semibold text-brand-600">${formatHours(log.rowExtra50)}</td>
+                            <td class="py-3 px-4 text-right font-semibold text-indigo-600">${formatHours(log.rowDouble100)}</td>
+                            <td class="py-3 px-4 text-right text-xs">${compText}</td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                                <button type="button" onclick="editWorklog('${log.id}')" class="p-1.5 text-slate-500 hover:text-brand-600 rounded-lg hover:bg-brand-50" title="Editar">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" onclick="deleteWorklog('${log.id}')" class="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50" title="Eliminar">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Vista Liquidación
+            document.getElementById('pay-hourly-rate').value = calc.hourlyRate;
+            document.getElementById('pay-viaticos').value = calc.viaticos;
+            document.getElementById('pay-seniority-years').value = calc.seniorityYears;
+            document.getElementById('pay-bonus').value = calc.bonus;
+
+            const [y, m] = state.selectedMonth.split('-').map(Number);
+            const periodLabel = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            document.getElementById('receipt-title').textContent = `Período: ${periodLabel.charAt(0).toUpperCase() + periodLabel.slice(1)}`;
+            document.getElementById('receipt-worker-info').textContent = [
+                state.settings.workerName ? `Trabajadora: ${state.settings.workerName}` : null,
+                state.settings.employerName ? `Empleador: ${state.settings.employerName}` : null
+            ].filter(Boolean).join(' · ') || 'Personal de Casas Particulares';
+            document.getElementById('receipt-hourly-rate').textContent = formatCurrency(calc.hourlyRate);
+
+            document.getElementById('receipt-lines').innerHTML = `
+                <tr>
+                    <td class="py-3 font-medium">Horas Normales (incluye absorbidas y vacaciones)</td>
+                    <td class="py-3 text-right text-slate-600">${formatHours(calc.normalHours)} × ${formatCurrency(calc.hourlyRate)}</td>
+                    <td class="py-3 text-right font-bold">${formatCurrency(calc.normalPay)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 font-medium">Horas Extras al 50%</td>
+                    <td class="py-3 text-right text-slate-600">${formatHours(calc.extra50Hours)} × ${formatCurrency(calc.hourlyRate * 1.5)}</td>
+                    <td class="py-3 text-right font-bold">${formatCurrency(calc.extra50Pay)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 font-medium">Horas Sábados, Domingos y Feriados (100%)</td>
+                    <td class="py-3 text-right text-slate-600">${formatHours(calc.double100Hours)} × ${formatCurrency(calc.hourlyRate * 2)}</td>
+                    <td class="py-3 text-right font-bold">${formatCurrency(calc.double100Pay)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 font-medium">Adicional por Antigüedad (${calc.seniorityYears}% - 1% por año)</td>
+                    <td class="py-3 text-right text-slate-600">${calc.seniorityYears}% sobre haberes</td>
+                    <td class="py-3 text-right font-bold">${formatCurrency(calc.seniorityPay)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 font-medium">Adicional / Premio</td>
+                    <td class="py-3 text-right text-slate-600">Monto fijo</td>
+                    <td class="py-3 text-right font-bold">${formatCurrency(calc.bonus)}</td>
+                </tr>
+                <tr>
+                    <td class="py-3 font-medium">Viáticos Mensuales</td>
+                    <td class="py-3 text-right text-slate-600">No remunerativo</td>
+                    <td class="py-3 text-right font-bold">${formatCurrency(calc.viaticos)}</td>
+                </tr>
+            `;
+            document.getElementById('receipt-grand-total').textContent = formatCurrency(calc.netTotal);
+            document.getElementById('receipt-comp-summary').innerHTML = `
+                <strong>Estado de Horas a Compensar en el mes:</strong>
+                Acumuladas: <strong>${formatHours(calc.compAccumulated)}</strong> ·
+                Compensadas con horas excedentes: <strong>${formatHours(calc.compAbsorbed)}</strong> ·
+                Saldo pendiente a compensar: <strong>${formatHours(calc.compPending)}</strong>.
+            `;
+
+            if (state.activeTab === 'aguinaldo') {
+                renderAguinaldoView();
+            }
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        // Vista Aguinaldo (SAC)
+        function renderAguinaldoView() {
+            const yearInput = document.getElementById('sac-year');
+            if (!yearInput.value) yearInput.value = state.selectedMonth.slice(0, 4);
+
+            const year = Number(yearInput.value) || new Date().getFullYear();
+            const semester = document.getElementById('sac-semester').value;
+            const monthsWorked = Number(document.getElementById('sac-months-worked').value) || 6;
+            const includeViaticos = document.getElementById('sac-include-viaticos').value === 'yes';
+            const manualOverride = Number(document.getElementById('sac-manual-override').value) || 0;
+
+            const monthNumbers = semester === '1' ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+            let bestAmount = 0;
+            let bestLabel = 'Sin registros en el semestre';
+
+            const rowsHtml = monthNumbers.map((m) => {
+                const mStr = `${year}-${String(m).padStart(2, '0')}`;
+                const calc = calculateMonthBreakdown(mStr);
+                const evaluatedBase = includeViaticos ? calc.netTotal : calc.remunerativeTotal;
+                const mName = new Date(year, m - 1, 1).toLocaleDateString('es-AR', { month: 'long' });
+                const totalHrs = calc.normalHours + calc.extra50Hours + calc.double100Hours;
+
+                if (evaluatedBase > bestAmount) {
+                    bestAmount = evaluatedBase;
+                    bestLabel = `${mName.charAt(0).toUpperCase() + mName.slice(1)} ${year}`;
+                }
+
+                return { mName, calc, totalHrs, evaluatedBase };
+            }).map((item) => {
+                const isBest = bestAmount > 0 && item.evaluatedBase === bestAmount;
+                return `
+                    <tr class="${isBest ? 'bg-emerald-50/70 font-bold' : ''}">
+                        <td class="py-3 px-4 capitalize">
+                            ${item.mName}
+                            ${isBest ? '<span class="ml-2 text-[10px] uppercase px-2 py-0.5 rounded bg-emerald-200 text-emerald-900">Mejor Mes</span>' : ''}
+                        </td>
+                        <td class="py-3 px-4 text-right">${formatCurrency(item.calc.hourlyRate)}</td>
+                        <td class="py-3 px-4 text-right">${formatHours(item.totalHrs)}</td>
+                        <td class="py-3 px-4 text-right">${formatCurrency(item.calc.remunerativeTotal)}</td>
+                        <td class="py-3 px-4 text-right">${formatCurrency(item.calc.viaticos)}</td>
+                        <td class="py-3 px-4 text-right font-extrabold text-slate-900">${formatCurrency(item.evaluatedBase)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('sac-months-table').innerHTML = rowsHtml;
+
+            const effectiveBest = manualOverride > 0 ? manualOverride : bestAmount;
+            const sacAmount = (effectiveBest * 0.5) * (monthsWorked / 6);
+
+            document.getElementById('sac-best-amount').textContent = formatCurrency(effectiveBest);
+            document.getElementById('sac-best-month').textContent = manualOverride > 0 ? 'Monto ingresado manualmente' : bestLabel;
+            document.getElementById('sac-final-amount').textContent = formatCurrency(sacAmount);
+            document.getElementById('sac-formula-hint').textContent = monthsWorked === 6
+                ? '50% de la mejor remuneración del semestre'
+                : `Proporcional por ${monthsWorked}/6 meses trabajados`;
+        }
+
+        // Exponer funciones al ámbito global para handlers HTML
         Object.assign(window, {
             handleLoginSubmit,
             handleLogout,
             openCloudConfigModal,
             closeCloudConfigModal,
-            handleSaveCloudConfig,
+            resetDefaultFirebaseConfig,
+            saveCustomFirebaseConfig,
             switchTab,
-            handleMonthChange,
+            handleGlobalMonthChange,
             handleLogDateChange,
             handleLogTypeChange,
-            updateLiveHoursPreview,
+            recalcDurationPreview,
+            resetLogForm,
             handleSaveWorklog,
             editWorklog,
             deleteWorklog,
-            resetLogForm,
             selectCalendarDate,
-            recalculateAndRenderAll,
-            saveCurrentPayrollSnapshot,
+            handlePayrollAdjustmentChange,
             handleSaveSettings,
-            renderAguinaldoView,
-            openQuickCheckinModal,
-            closeQuickCheckinModal,
-            quickSaveToday,
-            openImportModal,
-            closeImportModal,
-            processImportedFile,
-            exportMonthCSV,
-            dismissBanner
+            renderAguinaldoView
         });
 
-        // Arranque inicial
-        window.addEventListener('DOMContentLoaded', () => {
+        // Arranque inmediato
+        function bootApp() {
             const monthPicker = document.getElementById('global-month-picker');
             if (monthPicker) monthPicker.value = state.selectedMonth;
             resetLogForm();
             initFirebase();
             if (window.lucide) window.lucide.createIcons();
-        });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootApp);
+        } else {
+            bootApp();
+        }
     </script>
 </body>
 </html>
