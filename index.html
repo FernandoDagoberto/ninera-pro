@@ -6,10 +6,10 @@
     <title>NiñeraPro - Gestión de Horas, Liquidación y Aguinaldo</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
@@ -18,16 +18,24 @@
                 extend: {
                     fontFamily: {
                         sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
                     },
                     colors: {
                         brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            200: '#c7d2fe',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                            900: '#312e81',
+                            50: '#fdf4f0',
+                            100: '#fbe6dc',
+                            200: '#f6c8b6',
+                            500: '#d95d39',
+                            600: '#c24927',
+                            700: '#9f371b',
+                            900: '#4a190d',
+                        },
+                        warm: {
+                            50: '#faf7f4',
+                            100: '#f3ede6',
+                            200: '#e6dcd0',
+                            800: '#27221f',
+                            900: '#181513',
                         }
                     }
                 }
@@ -37,8 +45,11 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f8fafc;
-            color: #0f172a;
+            background-color: #faf7f4;
+            color: #181513;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         }
         @media print {
             body * {
@@ -64,44 +75,74 @@
 <body class="min-h-screen flex flex-col antialiased selection:bg-brand-100 selection:text-brand-900">
 
     <!-- PANTALLA DE LOGIN EN LA NUBE -->
-    <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-4">
-        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-8">
-            <div class="flex flex-col items-center text-center mb-6">
-                <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-500/30 mb-3">
-                    <i data-lucide="baby" class="w-8 h-8"></i>
+    <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-warm-900 via-[#2b1a14] to-brand-900 p-4 sm:p-6">
+        <div class="w-full max-w-4xl bg-warm-50 rounded-[2rem] shadow-2xl border border-warm-200 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+            <!-- PANEL LATERAL EDITORIAL -->
+            <div class="hidden md:flex md:col-span-5 bg-gradient-to-b from-brand-600 to-brand-700 text-white p-8 flex-col justify-between">
+                <div>
+                    <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center mb-6 border border-white/20">
+                        <i data-lucide="baby" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <h2 class="font-display text-2xl font-extrabold tracking-tight leading-snug">Control claro y compartido de cada jornada.</h2>
+                    <p class="text-sm text-brand-100 mt-3 leading-relaxed">
+                        Registro diario, fines de semana al 100%, compensación de horas y cálculo automático de sueldos y aguinaldo en un solo lugar.
+                    </p>
                 </div>
-                <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">NiñeraPro</h1>
-                <p class="text-xs font-medium text-slate-500 mt-1">Gestión Compartida en la Nube · Horas, Sueldos y Aguinaldo</p>
-                <div id="cloud-status-pill" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    <span>Conectando con Firebase...</span>
+                <div class="space-y-2.5 text-xs text-brand-100/95 border-t border-white/15 pt-5">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-200 shrink-0"></i>
+                        <span>Sincronización en tiempo real entre usuarios</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-200 shrink-0"></i>
+                        <span>Sábados, domingos y feriados al 100%</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-200 shrink-0"></i>
+                        <span>Compensación de horas y SAC semestral</span>
+                    </div>
                 </div>
             </div>
 
-            <form id="login-form" class="space-y-4">
-                <div>
-                    <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
-                    <input type="email" id="login-email" required autocomplete="email" placeholder="usuario@correo.com" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+            <!-- FORMULARIO DE ACCESO -->
+            <div class="md:col-span-7 bg-white p-6 sm:p-8 flex flex-col justify-center">
+                <div class="flex flex-col items-center md:items-start text-center md:text-left mb-6">
+                    <div class="md:hidden w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-600/20 mb-3">
+                        <i data-lucide="baby" class="w-6 h-6"></i>
+                    </div>
+                    <h1 class="font-display text-2xl font-extrabold tracking-tight text-warm-900">NiñeraPro</h1>
+                    <p class="text-xs font-medium text-slate-500 mt-1">Ingresá con tu cuenta para acceder al espacio compartido</p>
+                    <div id="cloud-status-pill" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                        <span>Conectando con Firebase...</span>
+                    </div>
                 </div>
-                <div>
-                    <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
-                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label for="login-email" class="block text-xs font-semibold text-warm-800 mb-1.5">Correo electrónico</label>
+                        <input type="email" id="login-email" required autocomplete="email" placeholder="usuario@correo.com" class="w-full border border-warm-200 bg-warm-50/50 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="login-password" class="block text-xs font-semibold text-warm-800 mb-1.5">Contraseña</label>
+                        <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full border border-warm-200 bg-warm-50/50 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                    </div>
+
+                    <div id="login-error-msg" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 leading-relaxed"></div>
+
+                    <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span id="btn-login-label">Iniciar Sesión en la Nube</span>
+                    </button>
+                </form>
+
+                <div class="mt-6 pt-4 border-t border-warm-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>Proyecto: <strong id="login-project-id" class="text-warm-900">ninera-pro</strong></span>
+                    <button type="button" onclick="openCloudConfigModal()" class="text-brand-600 hover:text-brand-700 font-semibold inline-flex items-center gap-1">
+                        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                        Configurar BD
+                    </button>
                 </div>
-
-                <div id="login-error-msg" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 leading-relaxed"></div>
-
-                <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2">
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
-                    <span id="btn-login-label">Iniciar Sesión en la Nube</span>
-                </button>
-            </form>
-
-            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Proyecto: <strong id="login-project-id" class="text-slate-700">ninera-pro</strong></span>
-                <button type="button" onclick="openCloudConfigModal()" class="text-brand-600 hover:text-brand-700 font-semibold inline-flex items-center gap-1">
-                    <i data-lucide="database" class="w-3.5 h-3.5"></i>
-                    Configurar BD
-                </button>
             </div>
         </div>
     </div>
@@ -109,16 +150,16 @@
     <!-- APLICACIÓN PRINCIPAL (OCULTA HASTA INICIAR SESIÓN) -->
     <div id="app-shell" class="hidden flex-1 flex flex-col">
         <!-- BARRA SUPERIOR -->
-        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <header class="bg-white/95 backdrop-blur-xs border-b border-warm-200 sticky top-0 z-30 no-print">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-sm shadow-brand-600/20">
                         <i data-lucide="baby" class="w-6 h-6"></i>
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="font-extrabold text-lg tracking-tight text-slate-900">NiñeraPro</span>
-                            <span id="sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="font-display font-extrabold text-lg tracking-tight text-warm-900">NiñeraPro</span>
+                            <span id="sync-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                 Sincronizado
                             </span>
@@ -129,17 +170,22 @@
 
                 <!-- SELECTOR DE MES GLOBAL Y ACCIONES -->
                 <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <div class="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-                        <i data-lucide="calendar" class="w-4 h-4 text-brand-600"></i>
-                        <label for="global-month-picker" class="text-xs font-semibold text-slate-600 hidden sm:inline">Período:</label>
-                        <input type="month" id="global-month-picker" onchange="handleGlobalMonthChange(this.value)" class="bg-transparent text-sm font-bold text-slate-800 outline-none cursor-pointer">
+                    <div class="flex items-center gap-1 bg-warm-100/80 px-2 py-1.5 rounded-xl border border-warm-200">
+                        <button type="button" onclick="stepMonth(-1)" title="Mes anterior" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-brand-600 transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <label for="global-month-picker" class="text-xs font-semibold text-slate-600 hidden sm:inline px-1">Período:</label>
+                        <input type="month" id="global-month-picker" onchange="handleGlobalMonthChange(this.value)" class="bg-transparent text-sm font-bold text-warm-900 outline-none cursor-pointer">
+                        <button type="button" onclick="stepMonth(1)" title="Mes siguiente" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-brand-600 transition">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
                     </div>
 
-                    <button type="button" onclick="openCloudConfigModal()" title="Configurar Base de Datos" class="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-brand-600 transition">
+                    <button type="button" onclick="openCloudConfigModal()" title="Configurar Base de Datos" class="p-2 rounded-xl border border-warm-200 bg-white text-slate-600 hover:bg-warm-50 hover:text-brand-600 transition">
                         <i data-lucide="database" class="w-4 h-4"></i>
                     </button>
 
-                    <button type="button" onclick="handleLogout()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+                    <button type="button" onclick="handleLogout()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Salir</span>
                     </button>
@@ -147,21 +193,21 @@
             </div>
 
             <!-- NAVEGACIÓN POR PESTAÑAS -->
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100">
-                <nav class="flex gap-1 overflow-x-auto py-1.5" aria-label="Tabs">
-                    <button type="button" id="tab-registro" onclick="switchTab('registro')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap bg-brand-50 text-brand-700">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-warm-100">
+                <nav class="flex gap-1.5 overflow-x-auto py-2" aria-label="Tabs">
+                    <button type="button" id="tab-registro" onclick="switchTab('registro')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap bg-brand-50 text-brand-700 border border-brand-200/70">
                         <i data-lucide="clock" class="w-4 h-4"></i>
                         Registro y Calendario
                     </button>
-                    <button type="button" id="tab-liquidacion" onclick="switchTab('liquidacion')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    <button type="button" id="tab-liquidacion" onclick="switchTab('liquidacion')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-warm-100 transition whitespace-nowrap">
                         <i data-lucide="receipt" class="w-4 h-4"></i>
                         Liquidación Sueldo
                     </button>
-                    <button type="button" id="tab-aguinaldo" onclick="switchTab('aguinaldo')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    <button type="button" id="tab-aguinaldo" onclick="switchTab('aguinaldo')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-warm-100 transition whitespace-nowrap">
                         <i data-lucide="gift" class="w-4 h-4"></i>
                         Aguinaldo (SAC)
                     </button>
-                    <button type="button" id="tab-config" onclick="switchTab('config')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+                    <button type="button" id="tab-config" onclick="switchTab('config')" class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-warm-100 transition whitespace-nowrap">
                         <i data-lucide="settings" class="w-4 h-4"></i>
                         Configuración
                     </button>
@@ -174,29 +220,29 @@
 
             <!-- KPIs SUPERIORES DEL MES -->
             <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 no-print">
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="bg-white p-4 rounded-2xl border border-warm-200 shadow-2xs">
                     <p class="text-xs font-semibold text-slate-500">Horas Normales</p>
-                    <p id="kpi-normal-hours" class="text-2xl font-extrabold text-slate-900 mt-1">0 hs</p>
+                    <p id="kpi-normal-hours" class="font-display text-2xl font-extrabold text-warm-900 mt-1">0 hs</p>
                     <p id="kpi-normal-sub" class="text-[11px] text-slate-500 mt-0.5">Incluye absorbidas</p>
                 </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="bg-white p-4 rounded-2xl border border-warm-200 shadow-2xs">
                     <p class="text-xs font-semibold text-slate-500">Extras 50% / 100%</p>
-                    <p id="kpi-extra-hours" class="text-2xl font-extrabold text-indigo-600 mt-1">0 / 0 hs</p>
+                    <p id="kpi-extra-hours" class="font-display text-2xl font-extrabold text-brand-600 mt-1">0 / 0 hs</p>
                     <p class="text-[11px] text-slate-500 mt-0.5">Sáb/Dom/Feriados al 100%</p>
                 </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="bg-white p-4 rounded-2xl border border-warm-200 shadow-2xs">
                     <p class="text-xs font-semibold text-slate-500">Saldo a Compensar</p>
-                    <p id="kpi-comp-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0 hs</p>
+                    <p id="kpi-comp-pending" class="font-display text-2xl font-extrabold text-amber-700 mt-1">0 hs</p>
                     <p id="kpi-comp-sub" class="text-[11px] text-slate-500 mt-0.5">0 hs acumuladas / 0 devueltas</p>
                 </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="bg-white p-4 rounded-2xl border border-warm-200 shadow-2xs">
                     <p class="text-xs font-semibold text-slate-500">Días Registrados</p>
-                    <p id="kpi-days-count" class="text-2xl font-extrabold text-slate-900 mt-1">0 días</p>
-                    <p id="kpi-hourly-rate-badge" class="text-[11px] text-brand-600 font-semibold mt-0.5">Valor hora: $0</p>
+                    <p id="kpi-days-count" class="font-display text-2xl font-extrabold text-warm-900 mt-1">0 días</p>
+                    <p id="kpi-hourly-rate-badge" class="text-[11px] text-brand-700 font-semibold mt-0.5">Valor hora: $0</p>
                 </div>
-                <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-brand-600 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
+                <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-brand-600 to-brand-700 text-white p-4 rounded-2xl shadow-md shadow-brand-600/20">
                     <p class="text-xs font-semibold text-brand-100">Neto Estimado Mes</p>
-                    <p id="kpi-net-total" class="text-2xl font-extrabold mt-1">$0</p>
+                    <p id="kpi-net-total" class="font-display text-2xl font-extrabold mt-1">$0</p>
                     <p class="text-[11px] text-brand-100 mt-0.5">Con antigüedad y viáticos</p>
                 </div>
             </section>
@@ -584,7 +630,7 @@
     <script type="module">
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // Configuración predeterminada del proyecto ninera-pro
         const DEFAULT_FIREBASE_CONFIG = {
@@ -608,6 +654,8 @@
         let unsubWorklogs = null;
         let unsubPayrolls = null;
         let unsubSettings = null;
+        let legacyWorklogsCache = {};
+        let legacyPayrollsCache = {};
 
         const now = new Date();
         const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -725,9 +773,89 @@
             if (unsubSettings) { unsubSettings(); unsubSettings = null; }
         }
 
+        // Recupera y migra datos cargados en rutas anteriores (por usuario o raíz) sin borrar nada
+        async function recoverLegacyFirestoreData(uid) {
+            if (!db || !uid) return;
+            const candidateWorklogPaths = [
+                collection(db, 'artifacts', APP_NAMESPACE, 'users', uid, 'worklogs'),
+                collection(db, 'artifacts', 'default-app-id', 'users', uid, 'worklogs'),
+                collection(db, 'artifacts', 'default-app-id', 'shared', 'workspace', 'worklogs'),
+                collection(db, 'worklogs')
+            ];
+            const candidatePayrollPaths = [
+                collection(db, 'artifacts', APP_NAMESPACE, 'users', uid, 'payrolls'),
+                collection(db, 'artifacts', 'default-app-id', 'users', uid, 'payrolls'),
+                collection(db, 'artifacts', 'default-app-id', 'shared', 'workspace', 'payrolls'),
+                collection(db, 'payrolls')
+            ];
+            const candidateSettingsDocs = [
+                doc(db, 'artifacts', APP_NAMESPACE, 'users', uid, 'settings', 'general'),
+                doc(db, 'artifacts', 'default-app-id', 'users', uid, 'settings', 'general'),
+                doc(db, 'settings', 'general')
+            ];
+
+            let recoveredCount = 0;
+
+            for (const colRef of candidateWorklogPaths) {
+                try {
+                    const snap = await getDocs(colRef);
+                    for (const d of snap.docs) {
+                        const data = { id: d.id, ...d.data() };
+                        legacyWorklogsCache[d.id] = data;
+                        // Copiar al espacio compartido si todavía no existe allí
+                        const targetRef = doc(sharedWorklogsCol(), d.id);
+                        const targetSnap = await getDoc(targetRef);
+                        if (!targetSnap.exists()) {
+                            await setDoc(targetRef, d.data(), { merge: true });
+                            recoveredCount++;
+                        }
+                    }
+                } catch (_) { /* Ignorar rutas sin permisos o vacías */ }
+            }
+
+            for (const colRef of candidatePayrollPaths) {
+                try {
+                    const snap = await getDocs(colRef);
+                    for (const d of snap.docs) {
+                        legacyPayrollsCache[d.id] = d.data();
+                        const targetRef = doc(sharedPayrollsCol(), d.id);
+                        const targetSnap = await getDoc(targetRef);
+                        if (!targetSnap.exists()) {
+                            await setDoc(targetRef, d.data(), { merge: true });
+                        }
+                    }
+                } catch (_) { /* Ignorar rutas sin permisos o vacías */ }
+            }
+
+            for (const docRef of candidateSettingsDocs) {
+                try {
+                    const snap = await getDoc(docRef);
+                    if (snap.exists()) {
+                        const sharedSnap = await getDoc(sharedSettingsDoc());
+                        if (!sharedSnap.exists()) {
+                            await setDoc(sharedSettingsDoc(), snap.data(), { merge: true });
+                        }
+                        state.settings = { ...snap.data(), ...state.settings };
+                        syncSettingsFormInputs();
+                        break;
+                    }
+                } catch (_) { /* Ignorar */ }
+            }
+
+            if (Object.keys(legacyWorklogsCache).length > 0 || Object.keys(legacyPayrollsCache).length > 0) {
+                state.worklogs = { ...legacyWorklogsCache, ...state.worklogs };
+                state.payrolls = { ...legacyPayrollsCache, ...state.payrolls };
+                renderAll();
+                if (recoveredCount > 0) {
+                    showToast(`Se recuperaron y sincronizaron ${recoveredCount} registros históricos.`);
+                }
+            }
+        }
+
         function attachRealtimeListeners() {
             if (!db || !currentUser) return;
             detachRealtimeListeners();
+            recoverLegacyFirestoreData(currentUser.uid);
 
             unsubSettings = onSnapshot(sharedSettingsDoc(), (snap) => {
                 if (snap.exists()) {
@@ -738,7 +866,7 @@
             }, (err) => console.error('Settings listener error:', err));
 
             unsubWorklogs = onSnapshot(sharedWorklogsCol(), (snapshot) => {
-                const nextLogs = {};
+                const nextLogs = { ...legacyWorklogsCache };
                 snapshot.forEach((docSnap) => {
                     nextLogs[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
                 });
@@ -750,7 +878,7 @@
             });
 
             unsubPayrolls = onSnapshot(sharedPayrollsCol(), (snapshot) => {
-                const nextPayrolls = {};
+                const nextPayrolls = { ...legacyPayrollsCache };
                 snapshot.forEach((docSnap) => {
                     nextPayrolls[docSnap.id] = docSnap.data();
                 });
@@ -987,8 +1115,8 @@
                 if (view) view.classList.toggle('hidden', t !== tabName);
                 if (btn) {
                     btn.className = t === tabName
-                        ? 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap bg-brand-50 text-brand-700'
-                        : 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap';
+                        ? 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap bg-brand-50 text-brand-700 border border-brand-200/70'
+                        : 'tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-warm-100 transition whitespace-nowrap';
                 }
             });
             if (tabName === 'aguinaldo') renderAguinaldoView();
@@ -997,12 +1125,28 @@
         function handleGlobalMonthChange(newMonth) {
             if (!newMonth) return;
             state.selectedMonth = newMonth;
+            const monthPicker = document.getElementById('global-month-picker');
+            if (monthPicker && monthPicker.value !== newMonth) {
+                monthPicker.value = newMonth;
+            }
             const logDate = document.getElementById('log-date');
             if (logDate && !logDate.value.startsWith(newMonth)) {
                 logDate.value = `${newMonth}-01`;
                 handleLogDateChange();
             }
             renderAll();
+        }
+
+        function stepMonth(delta) {
+            const baseMonth = state.selectedMonth || currentMonthStr;
+            const [yearStr, monthStr] = baseMonth.split('-');
+            const year = Number(yearStr);
+            const monthIndex = Number(monthStr) - 1;
+            if (Number.isNaN(year) || Number.isNaN(monthIndex)) return;
+
+            const targetDate = new Date(year, monthIndex + Number(delta || 0), 1);
+            const nextMonth = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}`;
+            handleGlobalMonthChange(nextMonth);
         }
 
         // Formulario de jornadas
@@ -1495,6 +1639,7 @@
             resetDefaultFirebaseConfig,
             saveCustomFirebaseConfig,
             switchTab,
+            stepMonth,
             handleGlobalMonthChange,
             handleLogDateChange,
             handleLogTypeChange,
