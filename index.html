@@ -449,6 +449,12 @@
                         </h2>
 
                         <div>
+                            <label for="liq-hourly-rate" class="block text-xs font-semibold text-slate-700 mb-1">Valor Hora Base del Mes ($)</label>
+                            <input type="number" id="liq-hourly-rate" step="10" min="0" value="3500" oninput="recalculateAndRenderAll()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 outline-none">
+                            <p class="text-[11px] text-slate-400 mt-1">Permite definir un valor hora distinto por mes (para paritarias/aumentos) sin alterar meses anteriores.</p>
+                        </div>
+
+                        <div>
                             <label for="liq-viatico" class="block text-xs font-semibold text-slate-700 mb-1">Viático Mensual ($)</label>
                             <input type="number" id="liq-viatico" step="100" min="0" value="40000" oninput="recalculateAndRenderAll()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                         </div>
@@ -969,8 +975,13 @@
         // =====================================================================
         // MOTOR DE CÁLCULO CON SÁB/DOM AL 100% Y COMPENSACIÓN DE HORAS
         // =====================================================================
-        function getEffectiveHourlyRate() {
-            const base = Number(state.settings.hourlyRate) || 0;
+        function getEffectiveHourlyRate(monthStr = state.selectedMonth, customBaseRate = null) {
+            const savedPayroll = state.payrolls[monthStr];
+            const base = customBaseRate !== null
+                ? Number(customBaseRate)
+                : (savedPayroll && savedPayroll.hourlyRate !== undefined && savedPayroll.hourlyRate !== null
+                    ? Number(savedPayroll.hourlyRate)
+                    : (Number(state.settings.hourlyRate) || 0));
             const years = Number(state.settings.seniorityYears) || 0;
             return base * (1 + years * 0.01);
         }
@@ -984,601 +995,26 @@
          *   absorbe primero las horas pendientes a compensar (pasando a contarse como normales).
          *   Una vez cubierto el saldo pendiente, el resto del excedente vuelve a ser extra al 50%.
          */
-        function computeMonthBreakdown(monthStr, customViatico = null) {
-            const effectiveRate = getEffectiveHourlyRate();
+        function computeMonthBreakdown(monthStr, customViatico = null, customBaseRate = null) {
+            const effectiveRate = getEffectiveHourlyRate(monthStr, customBaseRate);
             const monthLogs = state.worklogs
                 .filter((w) => (w.date || '').startsWith(monthStr))
                 .slice()
                 .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
-            let pendingCompensatePool = 0;
-            let totalCompensateRequested = 0;
-            let totalCompensatedHours = 0;
-
-            let normalHours = 0;
-            let extra50Hours = 0;
-            let double100Hours = 0; // horas reales trabajadas al 100% (Sáb, Dom, Feriado trabajado)
-            let vacationHours = 0;
-            let paidLeaveHours = 0;
-            let holidayNotWorkedHours = 0;
-
-            const enrichedLogs = monthLogs.map((log) => {
-                const weekend = isWeekendISO(log.date);
-                const rawHours = parseTimeDiffHours(log.startTime, log.endTime);
-                let effectiveType = log.type || 'normal';
-
-                // Si la fecha es Sábado o Domingo y el registro era 'normal', lo tratamos al 100%
-                if (weekend && effectiveType === 'normal') {
-                    effectiveType = 'finde';
-                }
-
-                let dayNormal = 0;
-                let dayExtra50 = 0;
-                let dayDouble100 = 0;
-                let daySpecial = 0;
-                let dayCompensateAdded = 0;
-                let dayCompensateAbsorbed = 0;
-                let dayAmount = 0;
-
-                if (effectiveType === 'compensar') {
-                    const compHrs = Number(log.compensateHours) > 0 ? Number(log.compensateHours) : 5;
-                    dayCompensateAdded = compHrs;
-                    pendingCompensatePool += compHrs;
-                    totalCompensateRequested += compHrs;
-                    dayAmount = 0;
-                } else if (effectiveType === 'finde' || effectiveType === 'feriado_trabajado' || (weekend && effectiveType !== 'ausencia_sin_goce' && effectiveType !== 'vacaciones' && effectiveType !== 'licencia_paga' && effectiveType !== 'feriado_no_trabajado')) {
-                    // Sábado, Domingo o Feriado trabajado: 100% de recargo (1h = 2hs)
-                    dayDouble100 = rawHours;
-                    double100Hours += dayDouble100;
-                    dayAmount = dayDouble100 * effectiveRate * 2;
-                } else if (effectiveType === 'vacaciones') {
-                    daySpecial = rawHours > 0 ? rawHours : 5;
-                    vacationHours += daySpecial;
-                    dayAmount = daySpecial * effectiveRate;
-                } else if (effectiveType === 'licencia_paga') {
-                    daySpecial = rawHours > 0 ? rawHours : 5;
-                    paidLeaveHours += daySpecial;
-                    dayAmount = daySpecial * effectiveRate;
-                } else if (effectiveType === 'feriado_no_trabajado') {
-                    daySpecial = rawHours > 0 ? rawHours : 5;
-                    holidayNotWorkedHours += daySpecial;
-                    dayAmount = daySpecial * effectiveRate;
-                } else if (effectiveType === 'ausencia_sin_goce') {
-                    dayAmount = 0;
-                } else {
-                    // Día hábil normal (Lun a Vie)
-                    if (rawHours <= 5) {
-                        dayNormal = rawHours;
-                    } else {
-                        const excess = Math.round((rawHours - 5) * 100) / 100;
-                        const absorbed = Math.min(excess, pendingCompensatePool);
-                        const remainingExtra = Math.round((excess - absorbed) * 100) / 100;
-
-                        pendingCompensatePool = Math.round((pendingCompensatePool - absorbed) * 100) / 100;
-                        totalCompensatedHours = Math.round((totalCompensatedHours + absorbed) * 100) / 100;
-
-                        dayCompensateAbsorbed = absorbed;
-                        dayNormal = Math.round((5 + absorbed) * 100) / 100;
-                        dayExtra50 = remainingExtra;
-                    }
-                    normalHours = Math.round((normalHours + dayNormal) * 100) / 100;
-                    extra50Hours = Math.round((extra50Hours + dayExtra50) * 100) / 100;
-                    dayAmount = (dayNormal * effectiveRate) + (dayExtra50 * effectiveRate * 1.5);
-                }
-
-                return {
-                    ...log,
-                    effectiveType,
-                    isWeekend: weekend,
-                    rawHours,
-                    dayNormal,
-                    dayExtra50,
-                    dayDouble100,
-                    daySpecial,
-                    dayCompensateAdded,
-                    dayCompensateAbsorbed,
-                    dayAmount
-                };
-            });
-
-            const savedPayroll = state.payrolls[monthStr];
-            const viatico = customViatico !== null
-                ? Number(customViatico)
-                : (savedPayroll && savedPayroll.viatico !== undefined
-                    ? Number(savedPayroll.viatico)
-                    : Number(state.settings.defaultViatico || 0));
-
-            const deductions = savedPayroll && savedPayroll.deductions !== undefined
-                ? Number(savedPayroll.deductions)
-                : 0;
-
-            const amountNormal = normalHours * effectiveRate;
-            const amountExtra50 = extra50Hours * effectiveRate * 1.5;
-            const amountDouble100 = double100Hours * effectiveRate * 2;
-            const amountVacation = vacationHours * effectiveRate;
-            const amountPaidLeave = paidLeaveHours * effectiveRate;
-            const amountHoliday = holidayNotWorkedHours * effectiveRate;
-
-            const remunerativeTotal = amountNormal + amountExtra50 + amountDouble100 + amountVacation + amountPaidLeave + amountHoliday;
-            const grossTotal = remunerativeTotal + viatico;
-            const netTotal = Math.max(0, grossTotal - deductions);
-
-            return {
-                monthStr,
-                effectiveRate,
-                enrichedLogs,
-                normalHours,
-                extra50Hours,
-                double100Hours,
-                vacationHours,
-                paidLeaveHours,
-                holidayNotWorkedHours,
-                totalCompensateRequested,
-                totalCompensatedHours,
-                pendingCompensatePool,
-                amountNormal,
-                amountExtra50,
-                amountDouble100,
-                amountVacation,
-                amountPaidLeave,
-                amountHoliday,
-                viatico,
-                deductions,
-                remunerativeTotal,
-                grossTotal,
-                netTotal
-            };
-        }
-
+// ... existing code ... -->
         // =====================================================================
         // RENDERIZADO DE INTERFAZ
         // =====================================================================
         function recalculateAndRenderAll() {
             const viaticoInput = document.getElementById('liq-viatico');
+            const hourlyRateInput = document.getElementById('liq-hourly-rate');
             const customViatico = viaticoInput ? Number(viaticoInput.value || 0) : null;
-            const summary = computeMonthBreakdown(state.selectedMonth, customViatico);
+            const customBaseRate = hourlyRateInput && hourlyRateInput.value !== '' ? Number(hourlyRateInput.value) : null;
+            const summary = computeMonthBreakdown(state.selectedMonth, customViatico, customBaseRate);
 
             // Actualizar KPIs superiores
             const kpiNorm = document.getElementById('kpi-normal-hours');
-            const kpiNormSub = document.getElementById('kpi-normal-sub');
-            if (kpiNorm) kpiNorm.textContent = `${summary.normalHours.toFixed(2)} hs`;
-            if (kpiNormSub) {
-                kpiNormSub.textContent = summary.totalCompensatedHours > 0
-                    ? `Incluye ${summary.totalCompensatedHours.toFixed(2)} hs compensadas`
-                    : 'Base: 5 hs/día';
-            }
-
-            const kpiExt = document.getElementById('kpi-extra-hours');
-            const kpiExtSub = document.getElementById('kpi-extra-sub');
-            if (kpiExt) kpiExt.textContent = `${summary.extra50Hours.toFixed(2)} hs 50%`;
-            if (kpiExtSub) {
-                kpiExtSub.textContent = summary.double100Hours > 0
-                    ? `+ ${summary.double100Hours.toFixed(2)} hs al 100% (x2)`
-                    : 'Excedente > 5 hs/día';
-            }
-
-            const kpiSpec = document.getElementById('kpi-special-days');
-            const kpiSpecSub = document.getElementById('kpi-special-sub');
-            if (kpiSpec) {
-                kpiSpec.textContent = `${summary.pendingCompensatePool.toFixed(2)} hs pend.`;
-            }
-            if (kpiSpecSub) {
-                kpiSpecSub.textContent = `Comp: ${summary.totalCompensatedHours.toFixed(1)}/${summary.totalCompensateRequested.toFixed(1)} hs · Vac: ${summary.vacationHours.toFixed(1)} hs`;
-            }
-
-            const kpiGross = document.getElementById('kpi-estimated-gross');
-            if (kpiGross) kpiGross.textContent = formatCurrency(summary.grossTotal);
-
-            renderWorklogsTable(summary);
-            renderCalendar(summary);
-            renderPayrollReceipt(summary);
-            renderAguinaldoView();
-            renderInformesView(summary);
-            updateLiveHoursPreview();
-            if (window.lucide) window.lucide.createIcons();
-        }
-
-        function getTypeBadgeHTML(log) {
-            const labels = {
-                normal: ['Normal', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                finde: ['Sáb/Dom 100%', 'bg-rose-50 text-rose-700 border-rose-200'],
-                compensar: ['A Compensar', 'bg-purple-50 text-purple-700 border-purple-200'],
-                feriado_trabajado: ['Feriado 100%', 'bg-rose-50 text-rose-700 border-rose-200'],
-                feriado_no_trabajado: ['Feriado No Trab.', 'bg-sky-50 text-sky-700 border-sky-200'],
-                vacaciones: ['Vacaciones', 'bg-sky-50 text-sky-700 border-sky-200'],
-                licencia_paga: ['Licencia Paga', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
-                ausencia_sin_goce: ['Sin Goce', 'bg-slate-100 text-slate-600 border-slate-200']
-            };
-            const [text, cls] = labels[log.effectiveType] || labels.normal;
-            return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cls}">${text}</span>`;
-        }
-
-        function renderWorklogsTable(summary) {
-            const tbody = document.getElementById('worklogs-tbody');
-            const table = document.getElementById('worklogs-table');
-            const emptyState = document.getElementById('worklogs-empty-state');
-            const countBadge = document.getElementById('logs-count-badge');
-
-            if (!tbody || !table || !emptyState) return;
-            if (countBadge) countBadge.textContent = `${summary.enrichedLogs.length} registros`;
-
-            if (summary.enrichedLogs.length === 0) {
-                table.classList.add('hidden');
-                emptyState.classList.remove('hidden');
-                tbody.innerHTML = '';
-                return;
-            }
-
-            table.classList.remove('hidden');
-            emptyState.classList.add('hidden');
-
-            tbody.innerHTML = summary.enrichedLogs.map((log) => {
-                const dayNum = log.date.slice(8, 10);
-                const weekday = getWeekdayShort(log.date);
-                const timeText = log.effectiveType === 'compensar'
-                    ? `+${log.dayCompensateAdded.toFixed(1)} hs a compensar`
-                    : (log.startTime && log.endTime ? `${log.startTime} - ${log.endTime}` : 'Jornada especial');
-
-                const normalCol = log.effectiveType === 'compensar'
-                    ? `<span class="text-purple-700 font-semibold">+${log.dayCompensateAdded.toFixed(2)} pend.</span>`
-                    : (log.daySpecial > 0
-                        ? `<span class="text-sky-700 font-semibold">${log.daySpecial.toFixed(2)} esp.</span>`
-                        : `${log.dayNormal.toFixed(2)} hs${log.dayCompensateAbsorbed > 0 ? `<span class="block text-[10px] text-purple-600">(${log.dayCompensateAbsorbed.toFixed(2)} comp.)</span>` : ''}`);
-
-                const extCol = log.dayDouble100 > 0
-                    ? `<span class="text-rose-700 font-bold">${log.dayDouble100.toFixed(2)} hs (x2)</span>`
-                    : (log.dayExtra50 > 0
-                        ? `<span class="text-amber-600 font-bold">${log.dayExtra50.toFixed(2)} hs 50%</span>`
-                        : '<span class="text-slate-400">0.00</span>');
-
-                return `
-                    <tr class="hover:bg-slate-50/80 transition">
-                        <td class="py-3 px-4 whitespace-nowrap">
-                            <span class="font-bold text-slate-800">${dayNum}/${log.date.slice(5, 7)}</span>
-                            <span class="text-xs text-slate-500 ml-1">(${weekday})</span>
-                        </td>
-                        <td class="py-3 px-4">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                ${getTypeBadgeHTML(log)}
-                                <span class="text-xs text-slate-600">${timeText}</span>
-                            </div>
-                            ${log.notes ? `<p class="text-[11px] text-slate-400 mt-0.5">${log.notes}</p>` : ''}
-                        </td>
-                        <td class="py-3 px-4 text-right font-medium text-slate-700">${normalCol}</td>
-                        <td class="py-3 px-4 text-right">${extCol}</td>
-                        <td class="py-3 px-4 text-right font-bold text-slate-800">${formatCurrency(log.dayAmount)}</td>
-                        <td class="py-3 px-4 text-center whitespace-nowrap">
-                            <button onclick="editWorklog('${log.id}')" class="text-slate-500 hover:text-brand-600 p-1.5 rounded-lg hover:bg-brand-50 transition" title="Editar">
-                                <i data-lucide="pencil" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="deleteWorklog('${log.id}')" class="text-slate-500 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Eliminar">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function renderCalendar(summary) {
-            const grid = document.getElementById('month-calendar-grid');
-            if (!grid) return;
-
-            const logsMap = {};
-            summary.enrichedLogs.forEach((l) => { logsMap[l.date] = l; });
-
-            const [year, month] = state.selectedMonth.split('-').map(Number);
-            const firstDay = new Date(year, month - 1, 1);
-            const daysInMonth = new Date(year, month, 0).getDate();
-            // Convertir domingo=0..sábado=6 a lunes=0..domingo=6
-            const startOffset = (firstDay.getDay() + 6) % 7;
-
-            let html = '';
-            for (let i = 0; i < startOffset; i++) {
-                html += `<div class="h-10 rounded-xl bg-slate-50/50"></div>`;
-            }
-
-            for (let d = 1; d <= daysInMonth; d++) {
-                const iso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const log = logsMap[iso];
-                const weekend = isWeekendISO(iso);
-
-                let cellStyle = weekend
-                    ? 'bg-rose-50/40 border-rose-100 text-slate-600 hover:border-rose-300'
-                    : 'bg-slate-50 border-slate-200/70 text-slate-700 hover:border-brand-300';
-                let dotHtml = '';
-
-                if (log) {
-                    if (log.effectiveType === 'compensar') {
-                        cellStyle = 'bg-purple-100 border-purple-300 text-purple-950 font-bold';
-                        dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span>';
-                    } else if (log.dayDouble100 > 0) {
-                        cellStyle = 'bg-rose-100 border-rose-300 text-rose-950 font-bold';
-                        dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>';
-                    } else if (log.dayExtra50 > 0) {
-                        cellStyle = 'bg-amber-100 border-amber-300 text-amber-950 font-bold';
-                        dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>';
-                    } else if (log.daySpecial > 0) {
-                        cellStyle = 'bg-sky-100 border-sky-300 text-sky-950 font-bold';
-                        dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>';
-                    } else {
-                        cellStyle = 'bg-emerald-100 border-emerald-300 text-emerald-950 font-bold';
-                        dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>';
-                    }
-                }
-
-                html += `
-                    <button type="button" onclick="selectCalendarDate('${iso}')" class="h-10 rounded-xl border text-xs flex flex-col items-center justify-center gap-0.5 transition ${cellStyle}">
-                        <span>${d}</span>
-                        ${dotHtml}
-                    </button>
-                `;
-            }
-            grid.innerHTML = html;
-        }
-
-        function renderPayrollReceipt(summary) {
-            const deductionsInput = document.getElementById('liq-deductions');
-            const notesInput = document.getElementById('liq-notes');
-            const deductions = deductionsInput ? Number(deductionsInput.value || 0) : summary.deductions;
-            const netFinal = Math.max(0, summary.grossTotal - deductions);
-
-            const periodEl = document.getElementById('recibo-period-label');
-            if (periodEl) periodEl.textContent = `Período: ${summary.monthStr}`;
-
-            const empEl = document.getElementById('recibo-employer');
-            if (empEl) empEl.textContent = state.settings.employerName || '-';
-
-            const wrkEl = document.getElementById('recibo-employee');
-            if (wrkEl) wrkEl.textContent = state.settings.employeeName || '-';
-
-            const catEl = document.getElementById('recibo-category');
-            if (catEl) catEl.textContent = state.settings.category || '-';
-
-            const rateEl = document.getElementById('recibo-hourly-rate');
-            if (rateEl) rateEl.textContent = formatCurrency(summary.effectiveRate);
-
-            const senYears = document.getElementById('recibo-seniority-years');
-            const senPct = document.getElementById('recibo-seniority-pct');
-            if (senYears) senYears.textContent = state.settings.seniorityYears || 0;
-            if (senPct) senPct.textContent = `${state.settings.seniorityYears || 0}%`;
-
-            const compEl = document.getElementById('recibo-compensated-hours');
-            if (compEl) compEl.textContent = `${summary.totalCompensatedHours.toFixed(2)} / ${summary.totalCompensateRequested.toFixed(2)} hs`;
-
-            const pendCompEl = document.getElementById('recibo-pending-comp-hours');
-            if (pendCompEl) pendCompEl.textContent = `${summary.pendingCompensatePool.toFixed(2)} hs`;
-
-            const tbody = document.getElementById('recibo-concepts-tbody');
-            if (tbody) {
-                const rows = [];
-                rows.push(`
-                    <tr>
-                        <td class="py-2.5 text-slate-800">Horas Normales Trabajadas ${summary.totalCompensatedHours > 0 ? `(incluye ${summary.totalCompensatedHours.toFixed(2)} hs compensadas)` : ''}</td>
-                        <td class="py-2.5 text-right text-slate-600">${summary.normalHours.toFixed(2)} hs × ${formatCurrency(summary.effectiveRate)}</td>
-                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(summary.amountNormal)}</td>
-                    </tr>
-                `);
-
-                if (summary.extra50Hours > 0) {
-                    rows.push(`
-                        <tr>
-                            <td class="py-2.5 text-slate-800">Horas Extras al 50%</td>
-                            <td class="py-2.5 text-right text-slate-600">${summary.extra50Hours.toFixed(2)} hs × ${formatCurrency(summary.effectiveRate * 1.5)}</td>
-                            <td class="py-2.5 text-right font-semibold text-amber-700">${formatCurrency(summary.amountExtra50)}</td>
-                        </tr>
-                    `);
-                }
-
-                if (summary.double100Hours > 0) {
-                    rows.push(`
-                        <tr>
-                            <td class="py-2.5 text-slate-800">Horas Sábados / Domingos / Feriados al 100% (pago doble)</td>
-                            <td class="py-2.5 text-right text-slate-600">${summary.double100Hours.toFixed(2)} hs × ${formatCurrency(summary.effectiveRate * 2)} (equiv. ${(summary.double100Hours * 2).toFixed(2)} hs)</td>
-                            <td class="py-2.5 text-right font-semibold text-rose-700">${formatCurrency(summary.amountDouble100)}</td>
-                        </tr>
-                    `);
-                }
-
-                if (summary.vacationHours > 0) {
-                    rows.push(`
-                        <tr>
-                            <td class="py-2.5 text-slate-800">Vacaciones Gozadas</td>
-                            <td class="py-2.5 text-right text-slate-600">${summary.vacationHours.toFixed(2)} hs × ${formatCurrency(summary.effectiveRate)}</td>
-                            <td class="py-2.5 text-right font-semibold text-sky-700">${formatCurrency(summary.amountVacation)}</td>
-                        </tr>
-                    `);
-                }
-
-                if (summary.paidLeaveHours > 0) {
-                    rows.push(`
-                        <tr>
-                            <td class="py-2.5 text-slate-800">Licencias Pagas</td>
-                            <td class="py-2.5 text-right text-slate-600">${summary.paidLeaveHours.toFixed(2)} hs × ${formatCurrency(summary.effectiveRate)}</td>
-                            <td class="py-2.5 text-right font-semibold text-indigo-700">${formatCurrency(summary.amountPaidLeave)}</td>
-                        </tr>
-                    `);
-                }
-
-                if (summary.holidayNotWorkedHours > 0) {
-                    rows.push(`
-                        <tr>
-                            <td class="py-2.5 text-slate-800">Feriados No Trabajados</td>
-                            <td class="py-2.5 text-right text-slate-600">${summary.holidayNotWorkedHours.toFixed(2)} hs × ${formatCurrency(summary.effectiveRate)}</td>
-                            <td class="py-2.5 text-right font-semibold text-sky-700">${formatCurrency(summary.amountHoliday)}</td>
-                        </tr>
-                    `);
-                }
-
-                rows.push(`
-                    <tr>
-                        <td class="py-2.5 text-slate-800">Viático Mensual</td>
-                        <td class="py-2.5 text-right text-slate-600">Suma fija mensual</td>
-                        <td class="py-2.5 text-right font-semibold text-slate-800">${formatCurrency(summary.viatico)}</td>
-                    </tr>
-                `);
-
-                if (deductions > 0) {
-                    rows.push(`
-                        <tr>
-                            <td class="py-2.5 text-rose-700">Descuentos / Adelantos</td>
-                            <td class="py-2.5 text-right text-slate-600">Deducción</td>
-                            <td class="py-2.5 text-right font-semibold text-rose-700">-${formatCurrency(deductions)}</td>
-                        </tr>
-                    `);
-                }
-
-                tbody.innerHTML = rows.join('');
-            }
-
-            const netEl = document.getElementById('recibo-net-total');
-            if (netEl) netEl.textContent = formatCurrency(netFinal);
-
-            const notesDisp = document.getElementById('recibo-notes-display');
-            if (notesDisp && notesInput) {
-                if (notesInput.value.trim()) {
-                    notesDisp.textContent = `Observaciones: ${notesInput.value.trim()}`;
-                    notesDisp.classList.remove('hidden');
-                } else {
-                    notesDisp.classList.add('hidden');
-                }
-            }
-        }
-
-        function renderAguinaldoView() {
-            const yearEl = document.getElementById('sac-year');
-            const semEl = document.getElementById('sac-semester');
-            const workedEl = document.getElementById('sac-worked-months');
-            const incViaticoEl = document.getElementById('sac-include-viatico');
-            const manualBestEl = document.getElementById('sac-manual-best');
-            const tbody = document.getElementById('sac-months-tbody');
-            const totalEl = document.getElementById('sac-total-amount');
-            const titleEl = document.getElementById('sac-title');
-
-            if (!yearEl || !semEl || !tbody) return;
-
-            const year = Number(yearEl.value || 2026);
-            const sem = Number(semEl.value || 1);
-            const workedMonths = Math.min(6, Math.max(0.5, Number(workedEl?.value || 6)));
-            const includeViatico = Boolean(incViaticoEl?.checked);
-            const manualBest = Number(manualBestEl?.value || 0);
-
-            const monthNums = sem === 1 ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
-            const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-
-            if (titleEl) {
-                titleEl.textContent = `${sem}° Semestre ${year} (${sem === 1 ? 'Enero - Junio' : 'Julio - Diciembre'})`;
-            }
-
-            let bestBase = 0;
-            const rowsData = monthNums.map((m) => {
-                const mStr = `${year}-${String(m).padStart(2, '0')}`;
-                const s = computeMonthBreakdown(mStr);
-                const candidate = includeViatico ? s.grossTotal : s.remunerativeTotal;
-                if (candidate > bestBase) bestBase = candidate;
-                return { m, mStr, name: monthNames[m - 1], summary: s, candidate };
-            });
-
-            const effectiveBest = manualBest > 0 ? manualBest : bestBase;
-            const sacAmount = (effectiveBest / 2) * (workedMonths / 6);
-
-            if (totalEl) totalEl.textContent = formatCurrency(sacAmount);
-
-            tbody.innerHTML = rowsData.map((r) => {
-                const isBest = manualBest === 0 && r.candidate > 0 && r.candidate === bestBase;
-                return `
-                    <tr class="${isBest ? 'bg-brand-50/70 font-semibold' : ''}">
-                        <td class="py-2.5 px-3 text-slate-800">
-                            ${r.name} ${year}
-                            ${isBest ? '<span class="ml-1.5 text-[10px] bg-brand-600 text-white px-2 py-0.5 rounded-full">Mejor mes</span>' : ''}
-                        </td>
-                        <td class="py-2.5 px-3 text-right text-slate-700">${r.summary.normalHours.toFixed(2)} hs</td>
-                        <td class="py-2.5 px-3 text-right text-slate-700">${(r.summary.extra50Hours + r.summary.double100Hours).toFixed(2)} hs</td>
-                        <td class="py-2.5 px-3 text-right text-slate-800">${formatCurrency(r.summary.remunerativeTotal)}</td>
-                        <td class="py-2.5 px-3 text-right text-slate-600">${formatCurrency(r.summary.grossTotal)}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function renderInformesView(summary) {
-            const container = document.getElementById('informes-summary-cards');
-            if (!container) return;
-
-            container.innerHTML = `
-                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                    <span class="text-xs text-slate-500 font-semibold">Horas Normales Totales</span>
-                    <p class="text-2xl font-bold text-slate-800 mt-1">${summary.normalHours.toFixed(2)} hs</p>
-                    <p class="text-xs text-slate-500 mt-1">${formatCurrency(summary.amountNormal)}</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
-                    <span class="text-xs text-amber-700 font-semibold">Horas Extras al 50%</span>
-                    <p class="text-2xl font-bold text-amber-700 mt-1">${summary.extra50Hours.toFixed(2)} hs</p>
-                    <p class="text-xs text-amber-700 mt-1">${formatCurrency(summary.amountExtra50)}</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
-                    <span class="text-xs text-rose-700 font-semibold">Sáb / Dom / Feriados (100%)</span>
-                    <p class="text-2xl font-bold text-rose-700 mt-1">${summary.double100Hours.toFixed(2)} hs <span class="text-sm font-normal">(= ${(summary.double100Hours * 2).toFixed(2)} hs)</span></p>
-                    <p class="text-xs text-rose-700 mt-1">${formatCurrency(summary.amountDouble100)}</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-purple-50 border border-purple-200">
-                    <span class="text-xs text-purple-700 font-semibold">Banco Horas a Compensar</span>
-                    <p class="text-2xl font-bold text-purple-800 mt-1">${summary.pendingCompensatePool.toFixed(2)} hs pend.</p>
-                    <p class="text-xs text-purple-700 mt-1">Compensadas: ${summary.totalCompensatedHours.toFixed(2)} de ${summary.totalCompensateRequested.toFixed(2)} hs</p>
-                </div>
-            `;
-        }
-
-        // =====================================================================
-        // MANEJO DE FORMULARIO DE JORNADAS
-        // =====================================================================
-        function handleLogDateChange() {
-            const dateInput = document.getElementById('log-date');
-            const typeSelect = document.getElementById('log-type');
-            if (!dateInput || !typeSelect) return;
-
-            const weekend = isWeekendISO(dateInput.value);
-            if (weekend && typeSelect.value === 'normal') {
-                typeSelect.value = 'finde';
-            } else if (!weekend && typeSelect.value === 'finde') {
-                typeSelect.value = 'normal';
-            }
-            handleLogTypeChange();
-        }
-
-        function handleLogTypeChange() {
-            const typeSelect = document.getElementById('log-type');
-            const dateInput = document.getElementById('log-date');
-            const timeBox = document.getElementById('time-inputs-container');
-            const compBox = document.getElementById('compensar-hours-box');
-            const weekendBox = document.getElementById('weekend-alert-box');
-
-            if (!typeSelect) return;
-            const t = typeSelect.value;
-            const weekend = dateInput ? isWeekendISO(dateInput.value) : false;
-
-            if (weekendBox) {
-                if (weekend && t !== 'ausencia_sin_goce' && t !== 'compensar') {
-                    weekendBox.classList.remove('hidden');
-                } else {
-                    weekendBox.classList.add('hidden');
-                }
-            }
-
-            if (t === 'compensar') {
-                if (timeBox) timeBox.classList.add('hidden');
-                if (compBox) compBox.classList.remove('hidden');
-            } else if (t === 'ausencia_sin_goce') {
-                if (timeBox) timeBox.classList.add('hidden');
-                if (compBox) compBox.classList.add('hidden');
-            } else {
-                if (timeBox) timeBox.classList.remove('hidden');
-                if (compBox) compBox.classList.add('hidden');
-            }
-
-            updateLiveHoursPreview();
-        }
-
+// ... existing code ... -->
         function updateLiveHoursPreview() {
             const dateVal = document.getElementById('log-date')?.value || getTodayISO();
             const typeVal = document.getElementById('log-type')?.value || 'normal';
@@ -1590,161 +1026,30 @@
 
             if (!summaryEl || !amountEl) return;
 
-            const rate = getEffectiveHourlyRate();
-            const weekend = isWeekendISO(dateVal);
-
-            if (typeVal === 'compensar') {
-                summaryEl.textContent = `+${compVal.toFixed(2)} hs a compensar en el mes`;
-                amountEl.textContent = '$0';
-                return;
-            }
-
-            if (typeVal === 'ausencia_sin_goce') {
-                summaryEl.textContent = 'Ausencia sin goce (0.00 hs)';
-                amountEl.textContent = '$0';
-                return;
-            }
-
-            const hrs = parseTimeDiffHours(startVal, endVal);
-
-            if (weekend || typeVal === 'finde' || typeVal === 'feriado_trabajado') {
-                summaryEl.textContent = `${hrs.toFixed(2)} hs al 100% (equiv. ${(hrs * 2).toFixed(2)} hs)`;
-                amountEl.textContent = formatCurrency(hrs * rate * 2);
-                return;
-            }
-
-            if (typeVal === 'vacaciones' || typeVal === 'licencia_paga' || typeVal === 'feriado_no_trabajado') {
-                const h = hrs > 0 ? hrs : 5;
-                summaryEl.textContent = `${h.toFixed(2)} hs especiales`;
-                amountEl.textContent = formatCurrency(h * rate);
-                return;
-            }
-
-            // Día normal: verificar si hay horas pendientes a compensar antes de esta fecha
             const monthStr = dateVal.slice(0, 7);
-            const priorSummary = computeMonthBreakdown(monthStr);
+            const hourlyRateInput = document.getElementById('liq-hourly-rate');
+            const customBaseRate = (monthStr === state.selectedMonth && hourlyRateInput && hourlyRateInput.value !== '')
+                ? Number(hourlyRateInput.value)
+                : null;
+            const rate = getEffectiveHourlyRate(monthStr, customBaseRate);
+            const weekend = isWeekendISO(dateVal);
+// ... existing code ... -->
+            // Día normal: verificar si hay horas pendientes a compensar antes de esta fecha
+            const priorSummary = computeMonthBreakdown(monthStr, null, customBaseRate);
             const pending = priorSummary.pendingCompensatePool;
-
-            if (hrs <= 5) {
-                summaryEl.textContent = `${hrs.toFixed(2)} hs normales · 0.00 hs extras`;
-                amountEl.textContent = formatCurrency(hrs * rate);
-            } else {
-                const excess = hrs - 5;
-                const absorbed = Math.min(excess, pending);
-                const extra50 = excess - absorbed;
-                const norm = 5 + absorbed;
-                summaryEl.textContent = absorbed > 0
-                    ? `${norm.toFixed(2)} hs norm. (${absorbed.toFixed(2)} comp.) · ${extra50.toFixed(2)} hs ext.`
-                    : `5.00 hs normales · ${extra50.toFixed(2)} hs extras 50%`;
-                amountEl.textContent = formatCurrency((norm * rate) + (extra50 * rate * 1.5));
-            }
-        }
-
-        async function handleSaveWorklog(e) {
-            e.preventDefault();
-            if (!db || !currentUser) return;
-
-            const idInput = document.getElementById('log-id');
-            const dateVal = document.getElementById('log-date').value;
-            let typeVal = document.getElementById('log-type').value;
-            const startVal = document.getElementById('log-start').value;
-            const endVal = document.getElementById('log-end').value;
-            const compVal = Number(document.getElementById('log-compensate-hours')?.value || 5);
-            const notesVal = document.getElementById('log-notes').value.trim();
-
-            if (isWeekendISO(dateVal) && typeVal === 'normal') {
-                typeVal = 'finde';
-            }
-
-            const docId = idInput.value || `${dateVal}_${Date.now()}`;
-            const payload = {
-                date: dateVal,
-                type: typeVal,
-                startTime: typeVal === 'compensar' || typeVal === 'ausencia_sin_goce' ? '' : startVal,
-                endTime: typeVal === 'compensar' || typeVal === 'ausencia_sin_goce' ? '' : endVal,
-                compensateHours: typeVal === 'compensar' ? compVal : 0,
-                notes: notesVal,
-                updatedAt: new Date().toISOString(),
-                updatedBy: currentUser.email || currentUser.uid
-            };
-
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs', docId);
-                await setDoc(ref, payload);
-                showToast(idInput.value ? 'Jornada actualizada en la nube' : 'Jornada guardada en la nube');
-                resetLogForm();
-            } catch (err) {
-                console.error('Error guardando jornada:', err);
-                showToast('Error al guardar en la base de datos');
-            }
-        }
-
-        function editWorklog(id) {
-            const log = state.worklogs.find((w) => w.id === id);
-            if (!log) return;
-
-            document.getElementById('log-id').value = log.id;
-            document.getElementById('log-date').value = log.date;
-            document.getElementById('log-type').value = log.type || 'normal';
-            if (log.startTime) document.getElementById('log-start').value = log.startTime;
-            if (log.endTime) document.getElementById('log-end').value = log.endTime;
-            if (log.compensateHours) document.getElementById('log-compensate-hours').value = log.compensateHours;
-            document.getElementById('log-notes').value = log.notes || '';
-
-            document.getElementById('btn-cancel-edit').classList.remove('hidden');
-            document.getElementById('btn-save-text').textContent = 'Actualizar Jornada';
-            handleLogTypeChange();
-        }
-
-        async function deleteWorklog(id) {
-            if (!db || !currentUser) return;
-            try {
-                const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'worklogs', id);
-                await deleteDoc(ref);
-                showToast('Registro eliminado');
-            } catch (err) {
-                console.error('Error eliminando:', err);
-                showToast('No se pudo eliminar el registro');
-            }
-        }
-
-        function resetLogForm() {
-            document.getElementById('log-id').value = '';
-            document.getElementById('log-date').value = getTodayISO();
-            document.getElementById('log-type').value = isWeekendISO(getTodayISO()) ? 'finde' : 'normal';
-            document.getElementById('log-start').value = '08:00';
-            document.getElementById('log-end').value = '13:00';
-            document.getElementById('log-compensate-hours').value = '5';
-            document.getElementById('log-notes').value = '';
-            document.getElementById('btn-cancel-edit').classList.add('hidden');
-            document.getElementById('btn-save-text').textContent = 'Guardar Jornada';
-            handleLogTypeChange();
-        }
-
-        function selectCalendarDate(iso) {
-            document.getElementById('log-date').value = iso;
-            handleLogDateChange();
-        }
-
-        // =====================================================================
-        // CONFIGURACIÓN, LIQUIDACIÓN, LOGIN Y UTILIDADES
-        // =====================================================================
-        function populateSettingsForm() {
-            const s = state.settings;
-            if (document.getElementById('cfg-employer')) document.getElementById('cfg-employer').value = s.employerName || '';
-            if (document.getElementById('cfg-employee')) document.getElementById('cfg-employee').value = s.employeeName || '';
-            if (document.getElementById('cfg-hourly-rate')) document.getElementById('cfg-hourly-rate').value = s.hourlyRate || 3500;
-            if (document.getElementById('cfg-seniority')) document.getElementById('cfg-seniority').value = s.seniorityYears || 0;
-            if (document.getElementById('cfg-default-viatico')) document.getElementById('cfg-default-viatico').value = s.defaultViatico || 40000;
-            if (document.getElementById('cfg-category')) document.getElementById('cfg-category').value = s.category || '';
-        }
-
+// ... existing code ... -->
         function loadPayrollForSelectedMonth() {
             const p = state.payrolls[state.selectedMonth];
+            const hourlyRateEl = document.getElementById('liq-hourly-rate');
             const viaticoEl = document.getElementById('liq-viatico');
             const dedEl = document.getElementById('liq-deductions');
             const notesEl = document.getElementById('liq-notes');
 
+            if (hourlyRateEl) {
+                hourlyRateEl.value = p && p.hourlyRate !== undefined && p.hourlyRate !== null
+                    ? p.hourlyRate
+                    : (state.settings.hourlyRate || 3500);
+            }
             if (viaticoEl) viaticoEl.value = p && p.viatico !== undefined ? p.viatico : (state.settings.defaultViatico || 40000);
             if (dedEl) dedEl.value = p && p.deductions !== undefined ? p.deductions : 0;
             if (notesEl) notesEl.value = p && p.notes ? p.notes : '';
@@ -1767,6 +1072,8 @@
             try {
                 const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'config', 'general');
                 await setDoc(ref, payload, { merge: true });
+                loadPayrollForSelectedMonth();
+                recalculateAndRenderAll();
                 showToast('Configuración guardada en la nube');
             } catch (err) {
                 console.error('Error guardando config:', err);
@@ -1776,22 +1083,24 @@
 
         async function saveCurrentPayrollSnapshot() {
             if (!db || !currentUser) return;
+            const hourlyRate = Number(document.getElementById('liq-hourly-rate')?.value || state.settings.hourlyRate || 0);
             const viatico = Number(document.getElementById('liq-viatico')?.value || 0);
             const deductions = Number(document.getElementById('liq-deductions')?.value || 0);
             const notes = document.getElementById('liq-notes')?.value.trim() || '';
-            const summary = computeMonthBreakdown(state.selectedMonth, viatico);
+            const summary = computeMonthBreakdown(state.selectedMonth, viatico, hourlyRate);
 
             try {
                 const ref = doc(db, 'artifacts', APP_ID, 'shared', 'workspace', 'payrolls', state.selectedMonth);
                 await setDoc(ref, {
                     month: state.selectedMonth,
+                    hourlyRate,
                     viatico,
                     deductions,
                     notes,
                     netTotal: Math.max(0, summary.grossTotal - deductions),
                     savedAt: new Date().toISOString()
                 }, { merge: true });
-                showToast('Liquidación guardada en la base de datos');
+                showToast('Liquidación y valor hora del mes guardados en BD');
             } catch (err) {
                 console.error('Error guardando liquidación:', err);
                 showToast('Error al guardar liquidación');
