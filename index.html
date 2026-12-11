@@ -275,8 +275,9 @@
                                     <label for="log-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Jornada</label>
                                     <select id="log-type" onchange="handleLogTypeChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white">
                                         <option value="normal">Jornada Normal / Fin de Semana</option>
-                                        <option value="compensar">No trabajó (A compensar)</option>
+                                        <option value="feriado_no_trabajado">Feriado No Trabajado (5 hs normales)</option>
                                         <option value="feriado">Feriado Trabajado (100%)</option>
+                                        <option value="compensar">No trabajó (A compensar)</option>
                                         <option value="vacaciones">Vacaciones / Licencia Paga</option>
                                         <option value="ausencia">Ausencia sin goce</option>
                                     </select>
@@ -1017,6 +1018,11 @@
                     compPending += toComp;
                 } else if (log.type === 'ausencia') {
                     // Sin goce de sueldo
+                } else if (log.type === 'feriado_no_trabajado') {
+                    // Feriado no trabajado: se abonan 5 horas normales sin requerir horario
+                    rowNormal = DAILY_NORMAL_CAP;
+                    normalHours += DAILY_NORMAL_CAP;
+                    workedDaysCount += 1;
                 } else if (log.type === 'vacaciones') {
                     const vacHrs = hrs > 0 ? hrs : DAILY_NORMAL_CAP;
                     rowNormal = vacHrs;
@@ -1182,7 +1188,7 @@
             if (type === 'compensar') {
                 timeWrap.classList.add('hidden');
                 compWrap.classList.remove('hidden');
-            } else if (type === 'ausencia') {
+            } else if (type === 'ausencia' || type === 'feriado_no_trabajado') {
                 timeWrap.classList.add('hidden');
                 compWrap.classList.add('hidden');
             } else {
@@ -1201,6 +1207,10 @@
             if (type === 'compensar') {
                 const c = Number(document.getElementById('log-comp-hours').value) || 5;
                 badge.textContent = `+${formatHours(c)} a compensar en el mes`;
+                return;
+            }
+            if (type === 'feriado_no_trabajado') {
+                badge.textContent = `${formatHours(DAILY_NORMAL_CAP)} normales (Feriado no trabajado)`;
                 return;
             }
             if (type === 'ausencia') {
@@ -1251,16 +1261,17 @@
             const compHours = Number(document.getElementById('log-comp-hours').value) || 5;
             const notes = document.getElementById('log-notes').value.trim();
 
-            const hours = (type === 'compensar' || type === 'ausencia')
-                ? 0
-                : computeHoursFromTimes(startTime, endTime);
+            const noTimeTypes = ['compensar', 'ausencia', 'feriado_no_trabajado'];
+            const hours = type === 'feriado_no_trabajado'
+                ? DAILY_NORMAL_CAP
+                : (noTimeTypes.includes(type) ? 0 : computeHoursFromTimes(startTime, endTime));
 
             const id = existingId || `log_${date}_${Date.now()}`;
             const payload = {
                 date,
                 type,
-                startTime: (type === 'compensar' || type === 'ausencia') ? '' : startTime,
-                endTime: (type === 'compensar' || type === 'ausencia') ? '' : endTime,
+                startTime: noTimeTypes.includes(type) ? '' : startTime,
+                endTime: noTimeTypes.includes(type) ? '' : endTime,
                 hours,
                 compHours: type === 'compensar' ? compHours : 0,
                 notes,
@@ -1426,7 +1437,7 @@
                         badgeHtml = `<span class="mt-auto inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-200/80 text-indigo-900">${formatHours(totalD)} (100%)</span>`;
                     } else {
                         cardClasses = 'bg-emerald-50/80 border-emerald-300 hover:border-emerald-500';
-                        const totalH = dayLogs.reduce((acc, l) => acc + (Number(l.hours) || 0), 0);
+                        const totalH = dayLogs.reduce((acc, l) => acc + (l.rowNormal || Number(l.hours) || 0), 0);
                         badgeHtml = `<span class="mt-auto inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-200/80 text-emerald-900">${formatHours(totalH)}</span>`;
                     }
                 }
@@ -1469,6 +1480,7 @@
                 tbody.innerHTML = calc.enrichedLogs.map((log) => {
                     const typeLabels = {
                         normal: log.isWeekend ? 'Sáb/Dom (100%)' : 'Normal',
+                        feriado_no_trabajado: 'Feriado No Trabajado',
                         compensar: 'A compensar',
                         feriado: 'Feriado (100%)',
                         vacaciones: 'Vacaciones',
